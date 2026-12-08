@@ -74,29 +74,31 @@ Which unmodelled effects break a released policy first, and how do they interact
 
 The task is the v0.1 tracking walk (0.5 m/s forward, 10 s, seeds 0 to 9, same fall rule). The table gives the value at which survival drops below 50% with one axis changed at a time (midpoint of the bisection bracket; "none" means 5/10 or more survived to the end of the tested grid, given in brackets). Intervals, all 27 axes and the plots are in [ATLAS.md](https://github.com/rkparikh77/humanoid-zoo/blob/main/ATLAS.md).
 
-| Axis (nominal) | playground-apollo | playground-berkeley | playground-g1 | playground-t1 |
-|---|---|---|---|---|
-| Action delay, ms (0) | 63 | 55 | 44 | 58 |
-| Observation delay, ms (0) | 60 | 62 | 43 | 58 |
-| Actuator lag time constant, ms (0) | 89 | 93 | 61 | 111 |
-| Motor strength, x (1) | 0.80 | 0.66 | 0.81 | 0.70 |
-| Torque limit, x (1) | 0.30 | 0.44 | 0.28 | 0.45 |
-| Position gain, x (1), low / high | 0.82 / 3.0 | 0.64 / none (3) | 0.82 / 2.9 | 0.71 / none (3) |
-| Velocity gain, x (1), high | 2.4 | 4.1 | 2.1 | 2.5 |
-| Sensor noise, x training amplitude (0) | 3.2 | 4.2 | 2.2 | 3.5 |
-| Sensor bias, x training amplitude (0) | 1.6 | 2.0 | 1.1 | 1.2 |
-| Friction coefficient (0.6), low | 0.29 | 0.11 | 0.23 | none (0.05) |
-| Slope, degrees (0), downhill / uphill | -17 / none (20) | -13 / 19 | -18 / 8.8 | -19 / 5.4 |
-| Roughness, cm peak to peak (0) | 5.9 | 6.8 | 6.3 | 7.8 |
-| Mass, x (1), high | 1.29 | 1.52 | 1.25 | 1.44 |
+| Axis (nominal) | Trained range upstream | playground-apollo | playground-berkeley | playground-g1 | playground-t1 |
+|---|---|---|---|---|---|
+| Action delay, ms (0); control period 20 ms | none | 63 | 55 | 44 | 58 |
+| Observation delay, ms (0) | none | 60 | 62 | 43 | 58 |
+| Actuator lag time constant, ms (0) | none | 89 | 93 | 61 | 111 |
+| Motor strength, x (1) | none | 0.80 | 0.66 | 0.81 | 0.70 |
+| Torque limit, x (1) | none | 0.30 | 0.44 | 0.28 | 0.45 |
+| Position gain, x (1), low / high | T1: 0.9 to 1.1; others none | 0.82 / 3.0 | 0.64 / none (3) | 0.82 / 2.9 | 0.71 / none (3) |
+| Velocity gain, x (1), high | none (T1 ankles only, not mapped) | 2.4 | 4.1 | 2.1 | 2.5 |
+| Sensor noise, x training amplitude (0) | 1x, all four | 3.2 | 4.2 | 2.2 | 3.5 |
+| Sensor bias, x training amplitude (0) | none | 1.6 | 2.0 | 1.1 | 1.2 |
+| Friction coefficient (0.6), low | Berkeley, G1: 0.4 to 1.0; T1: 0.2 to 0.6; Apollo none | 0.29 | 0.11 | 0.23 | none (0.05) |
+| Slope, degrees (0), downhill / uphill | none | -17 / none (20) | -13 / 19 | -18 / 8.8 | -19 / 5.4 |
+| Roughness, cm peak to peak (0) | none | 5.9 | 6.8 | 6.3 | 7.8 |
+| Mass, x (1), high | Berkeley, G1: 0.9 to 1.1; T1: 0.98 to 1.02; Apollo none | 1.29 | 1.52 | 1.25 | 1.44 |
+
+Every boundary in this table lies outside the trained range of its axis. A policy that falls there has been asked for something it was never trained to do; the number is the released checkpoint's margin, not a fault in it.
 
 ![Survival of the Berkeley Humanoid policy as each axis moves away from nominal, with the trained range shaded](https://raw.githubusercontent.com/rkparikh77/humanoid-zoo/main/atlas/oat_survival_playground-berkeley.png)
 
 What the atlas found (details and intervals in [ATLAS.md](https://github.com/rkparikh77/humanoid-zoo/blob/main/ATLAS.md) and the 3-page [technical note](https://github.com/rkparikh77/humanoid-zoo/blob/main/docs/NOTE.md)):
 
-- **Inside the trained ranges nothing broke.** No one-at-a-time value inside an upstream randomisation range caused a fall, and 200 of 200 points drawn from each robot's whole trained box survived (95% Wilson interval 0.98 to 1.00).
-- **Timing breaks all four at about the same place.** Each policy stops walking at 44 to 63 ms of action delay and 43 to 62 ms of observation delay, two to three control steps. None of that was in training.
-- **A constant sensor bias is worse than noise of the same size.** The policies tolerate 2.2 to 4.2 times the training noise amplitude as zero-mean noise, but only 1.1 to 2.0 times as a constant offset. Bias has the largest first-order and total-order sensitivity index on all four robots.
+- **Inside the trained ranges nothing broke, in 10 s walks.** No one-at-a-time value inside an upstream randomisation range caused a fall. For the Berkeley, G1 and T1 policies, 200 of 200 points drawn uniformly from all their randomised axes at once (noise at the training amplitude, axes with no upstream range held at nominal, ten seeds shared among the points) survived: 95% Wilson interval 0.98 to 1.00, so a failure rate of at most 1.9% for this sampling scheme, this command and a 10 s episode, under the v0.1 fall rule (torso tilt above 60 degrees or base below 0.6 of its starting height). Apollo has no randomised axis upstream, so its check is only the ten seeds at training noise: 10/10 [0.72, 1.00].
+- **Timing breaks all four at about the same place.** Each policy stops walking at 44 to 63 ms of action delay and 43 to 62 ms of observation delay, which is 2.2 to 3.2 control steps of 20 ms. Fractions of a step use a blend model; at whole steps, which need none, every robot kept at least 8/10 at two steps (40 ms), between 0/10 and 8/10 at three, and 0/10 at four. None of that was in training.
+- **A constant sensor bias breaks the policies at a smaller amplitude than noise, mostly because it is a larger error.** In multiples of the training noise amplitude the boundary is 2.2 to 4.2 for zero-mean noise and 1.1 to 2.0 for a constant offset. Uniform noise of amplitude A has a root-mean-square size of A/sqrt(3); by RMS the bias boundary is 0.60 to 0.87 of the noise boundary. The unit differs by channel (1x is 1.5 rad/s of joint velocity, 0.2 rad/s of gyro, 0.05 per gravity component or about 4 degrees of tilt), so calling bias "the most damaging axis" is true only relative to those reference sizes. The lowest single-channel boundaries are joint velocity (2.0 to 4.1 rad/s on every joint) and gravity (7 to 13 degrees of apparent tilt). A biased gravity reading tells the robot it is tilted, and it leans and speeds up as it should: a G1 commanded 0.5 m/s walked at 0.66 to 1.29 m/s with 1x gravity bias ([examples/gap_checks.py](https://github.com/rkparikh77/humanoid-zoo/blob/main/examples/gap_checks.py)). Bias has the largest total-order index on all four robots in the pre-registered box; that box reaches past the bias boundary and stops short of the delay boundary, so the ranking partly restates the box.
 - **Effects compound.** When all 17 continuous axes vary together inside a box that I fixed in advance as "plausible model error", only 18 to 41 of 512 points survive per robot (4% to 8%), although most box edges are survivable one at a time. Some pairs interact strongly: the Apollo policy survives position gain x0.86 alone (10/10) and velocity gain x1.94 alone (10/10) but not the two together (0/10).
 - **Simulator numerics matter for one robot.** Berkeley, G1 and T1 walk under all four MuJoCo integrators at their released timestep and below. Apollo falls under Euler and RK4 at its released 5 ms; a check with no policy in the loop shows the model itself diverges there, so this is mostly the simulator.
 - **Several of my predictions were wrong**, and are reported as such in [PREDICTIONS.md](https://github.com/rkparikh77/humanoid-zoo/blob/main/PREDICTIONS.md), which was committed before the runs: action delay is among the three most important axes by total-order index on one robot only, the slope and roughness boundaries are wider than I guessed, and Apollo tolerates 60 ms of delay.
@@ -129,7 +131,7 @@ friction 0.3                                         walked 4.15 m
 
 An empty dict reproduces a v0.1 episode bit for bit; a test checks this against the committed v0.1 result files. Compute: 10 seeds; 222 to 228 one-at-a-time values per robot; a Saltelli design with N = 256 base rows over 17 axes (4864 episodes per robot); 3 pair maps of 7 x 7 values; 200 trained-box points; about 10,600 episodes per robot and 42,300 in all. That took about 55 minutes of wall time on 4 to 6 processes (about 113 CPU-minutes, which includes rerunning the joint stages after a seed-assignment bug was found in review) on a laptop that other jobs were loading heavily at the time; a single episode takes 0.06 to 0.11 s on an idle machine.
 
-Caveats that matter most: one command (0.5 m/s forward) and one 10 s episode length; the joint box is my own guess and the Sobol indices describe that box only, in which most points fall; the first-order indices and the "chaos floor" in the atlas were added after seeing the first results and are labelled post hoc; with ten seeds a single cell is weak evidence. The models and formulas are derived in [docs/DERIVATIONS.md](https://github.com/rkparikh77/humanoid-zoo/blob/main/docs/DERIVATIONS.md).
+Caveats that matter most: one command (0.5 m/s forward) and one 10 s episode length; the joint box is my own guess and the Sobol indices describe that box only, in which most points fall; the pre-registered first-order estimator is too noisy to use at this sample size and is reported as such, while the binned first-order indices and the "chaos floor" in the atlas were added after seeing the first results, are labelled post hoc and carry no headline on their own; with ten seeds a single cell is weak evidence. The models and formulas are derived in [docs/DERIVATIONS.md](https://github.com/rkparikh77/humanoid-zoo/blob/main/docs/DERIVATIONS.md).
 
 ### Related work
 
@@ -290,7 +292,7 @@ If you use the policies or models, cite and credit their authors, not this proje
 
 ```bash
 pip install -e ".[test,video]"
-pytest            # 61 tests. 40 for the atlas: every perturbation against a known answer (a delay of k steps shifts the action sequence by k, lag step response, noise amplitude, friction stopping distance, slope by ray cast, Ishigami indices), and 21 harness tests on a built-in 2 kg puck and a falling pole: exact impulse, known velocity, energy, fall rule, determinism, intervals and their coverage, commands inside the trained ranges
+pytest            # 64 tests. 43 for the atlas: every perturbation against a known answer (a delay of k steps shifts the action sequence by k, lag step response, noise amplitude, friction stopping distance, slope by ray cast, Ishigami indices), and 21 harness tests on a built-in 2 kg puck and a falling pole: exact impulse, known velocity, energy, fall rule, determinism, intervals and their coverage, commands inside the trained ranges
 pytest -m slow    # 36 tests; 16 for the atlas on the real robots (an empty perturbation reproduces the committed v0.1 results bit for bit; every axis really changes the episode; friction, contact softness and slope reach the foot contacts); the other 20 download the four real controllers; each must walk 10 s, stand 10 s, reach the push window without falling, match its upstream play script exactly, and observe the velocity the harness measures
 ```
 

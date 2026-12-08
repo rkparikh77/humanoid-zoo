@@ -23,7 +23,16 @@ to equal the first sample ($a_m = a_0$ for $m < 0$): the motors hold the first t
 
 **Assumptions.** The target is held constant over a control step once chosen (zero-order hold
 towards the motors, as in the upstream environments); the delay is constant; the policy's own
-memory of its last action and its gait clock are not delayed.
+memory of its last action and its gait clock are not delayed. That is what a real delayed loop
+gives when the policy computer stores its own output: it knows what it sent, not what has
+reached the motors. (Upstream training has no delay, so there "last action" and "action being
+applied" are the same thing; under delay they differ and the policy sees the first.)
+
+**What the fractional model is not.** A real loop that holds each target for one period and
+delays it by $(k + f)T$ applies $a_{n-k-1}$ for the first $fT$ of the period and $a_{n-k}$ for the
+rest. The formula above is the time average of that over the period, applied for the whole
+period. The two agree at whole steps ($f = 0$), which are therefore the model-free results;
+`examples/gap_checks.py` compares them at 2.5 steps on two robots.
 
 **Tests.** `test_held_shifts_by_whole_steps_and_interpolates_fractions`,
 `test_action_delay_of_k_steps_shifts_the_action_sequence_by_k` (exact equality),
@@ -69,7 +78,16 @@ Humanoid uses 0.03, 0.05, 0.08, 0.03 rad for hip, knee, ankle pitch and ankle ro
 atlas uses the same distribution and reports $\ell$, so 1 is the training amplitude. A uniform
 variable on $[-A, A]$ has standard deviation $A/\sqrt 3$. Bias is a constant offset
 $\pm\,\ell\,\sigma_c$ per entry, the sign drawn once per episode from the seed. Noise uses its own
-random stream, so it does not change the seed's start pose. Noise is added after the adapter
+random stream, so it does not change the seed's start pose. A bias of level $\ell$ therefore
+has RMS $\ell\sigma_c$, which is $\sqrt 3$ times the RMS of noise at the same level; the atlas
+reports the noise and bias boundaries both ways. On the gravity channel a level robot reads
+$(0, 0, -1)$; offsets of $\pm b$ on the two horizontal components turn that reading by
+$\arctan(\sqrt 2\, b)$, which is 4.0 degrees at $b = 0.05$ (the offset on the vertical component
+changes this by a factor $1/(1 \mp b)$). The term-by-term comparison with upstream: the same five
+quantities (local base velocity, gyro, gravity in the IMU frame, joint positions, joint
+velocities), the same order of operations (noise on the raw reading, then the default pose is
+subtracted from joint positions, which commutes), uniform and not Gaussian, level 1.0, and no
+noise on the command, last action or gait phase. Noise is added after the adapter
 builds the observation; for the T1, whose play script zeroes two head joints, those two entries
 receive noise too (upstream training did not zero them).
 
@@ -194,22 +212,32 @@ above; estimates at $N = 8192$ within 0.04 for $S$ and 0.02 for $S_T$),
 
 **Limits.** Indices describe the chosen input box and distribution (uniform, independent) only.
 At $N = 256$ the intervals are wide; small indices cannot be told from zero, and the first-order
-estimator can come out slightly negative.
+estimator can come out slightly negative. A simulation of 2,000 independent designs at $N = 256$
+on Ishigami (`examples/sobol_coverage.py`; 300 bootstrap resamples each) gave coverage of the 95% intervals of 97%, 99.7% and
+92% for $S_1, S_2, S_3$ and 97% for each $S_T$, with standard deviations of 0.05 to 0.07 for the
+first-order estimates: the intervals are honest, and an index below about 0.15 is not resolved.
 
 ## 10. Two post hoc additions to the global analysis
 
 Both were added after the first results (see PREDICTIONS.md, Outcome) and are labelled post hoc
 wherever they appear.
 
-**Binned first-order index.** Each of the $k + 2$ matrices of the Saltelli design ($A$, $B$ and
-every $A_B^{(i)}$) is by itself a uniform sample of the box, so all $N(k+2)$ evaluations can be
-used to estimate $S_i = \mathrm{Var}(\mathrm E[Y \mid X_i]) / \mathrm{Var}(Y)$ directly: sort the
-points by $x_i$ into $m$ equal-count bins and take the variance of the bin means. Bin means of
-pure noise also vary, by $\sigma^2_{\text{within}}\,(m-1)/n$ in total (one-way ANOVA), so that is
-subtracted. This uses $k + 2 = 19$ times more data per index than the Saltelli estimator and is
-much less noisy here; binning smooths $\mathrm E[Y \mid X_i]$ within a bin, which biases it slightly
-low. The points of different matrices share rows, so the interval resamples the $N$ base rows as
-blocks; for indices near zero that bootstrap is biased upward, so read those upper limits as loose.
+**Binned first-order index.** $A$ and $B$ together are $2N$ independent uniform points of the
+box, so $S_i = \mathrm{Var}(\mathrm E[Y \mid X_i]) / \mathrm{Var}(Y)$ can be estimated directly:
+sort the points by $x_i$ into $m = 8$ equal-count bins and take the variance of the bin means. Bin
+means of pure noise also vary, by $\sigma^2_{\text{within}}\,(m-1)/n$ in total (one-way ANOVA), so
+that is subtracted. Binning smooths $\mathrm E[Y \mid X_i]$ within a bin, which biases the index
+low: by $1/m^2$ for a linear effect, and by about 19% for the Ishigami $x_2$ term, which
+oscillates twice across the range. The interval resamples the $N$ base rows ($A_j$ and $B_j$ share
+a seed). Measured on Ishigami padded with inputs that do nothing (`examples/sobol_coverage.py`):
+such an input gets a mean index below 0.002 and an interval above zero about 10% of the time (nominally 2.5%), so the intervals are
+somewhat narrow.
+
+The first version pooled all $N(k+2)$ points. Each $A_B^{(i)}$ repeats $A$'s value of every axis
+but one, so for axis $j$ the pooled sample has only $2N$ distinct values of $x_j$, each with up to
+$k$ strongly dependent outputs. The ANOVA correction assumes independent points; with dependent
+ones it under-corrects, and an input with no effect got a mean index of 0.017 with an interval
+that excluded zero in every trial. A review found this; the test below guards it.
 
 **Chaos floor.** The simulator is deterministic, but a walking robot that is about to fall is a
 chaotic system: any small change moves the time of the fall. The Jansen estimator then credits
@@ -219,7 +247,8 @@ does. To measure that share, the $A$ rows are rerun with one input multiplied by
 below this floor carries no information about its axis.
 
 **Tests.** `test_binned_first_order_index_matches_the_ishigami_closed_form`,
-`test_main_effects_use_every_point_of_the_design`.
+`test_main_effects_recover_an_additive_function`,
+`test_main_effects_do_not_credit_an_axis_that_has_no_effect`.
 
 ## References
 

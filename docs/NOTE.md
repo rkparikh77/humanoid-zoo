@@ -57,7 +57,8 @@ before any perturbed run:
    estimators are tested against the closed-form indices of the Ishigami function.
 3. 7 x 7 survival maps for the pairs among each robot's three axes with the largest total-order index.
 4. Survival at every tested value inside a trained range, and of 200 points drawn from each
-   robot's whole trained box with noise at the training amplitude.
+   robot's whole trained box with noise at the training amplitude (axes with no upstream range
+   at nominal; point i on seed i mod 10).
 
 About 10,600 episodes per robot, 42,300 in all, plus 26,400 for a rerun of the joint stages: the
 first run assigned seeds to the stacked design by its running index, which broke the common-seed
@@ -67,9 +68,14 @@ pairing for most blocks. It was found in review, fixed, tested and rerun; PREDIC
 
 Full tables, intervals and figures: [ATLAS.md](https://github.com/rkparikh77/humanoid-zoo/blob/main/ATLAS.md).
 
-**3.1 Inside the trained ranges, nothing broke.** Every one-at-a-time value inside an upstream
-range gave 10/10, and 200/200 trained-box points survived for each robot (95% Wilson interval
-0.98 to 1.00). The prediction that such failures are rare held.
+**3.1 Inside the trained ranges, nothing broke in 10 s walks.** Every one-at-a-time value inside
+an upstream range gave 10/10. For Berkeley, the G1 and the T1, 200/200 trained-box points survived
+(95% Wilson interval 0.98 to 1.00): a failure rate of at most 1.9% for points drawn this way, at
+this command, over 10 s, under the fall rule of section 2. Apollo has no randomised axis upstream,
+so its box is a single point and its evidence is the ten seeds at training noise, 10/10
+[0.72, 1.00]. The box leaves out parts of the upstream randomiser (independent per-link masses,
+torso mass of -1 to +1 kg, default-pose jitter, the T1's ankle damping). The prediction that such
+failures are rare held, with that much evidence behind it.
 
 **3.2 Boundaries, one axis at a time** (bisection midpoints; Apollo / Berkeley / G1 / T1):
 
@@ -92,14 +98,31 @@ range gave 10/10, and 200/200 trained-box points survived for each robot (95% Wi
 Seed-bootstrap intervals are 4 to 13 ms wide for action delay and up to 1x wide for noise and
 bias; they are in the atlas. Three things stand out.
 
-*Timing.* All four policies stop walking at two to three control steps of delay, in either
-direction of the loop, and tolerate one step (20 ms) with 10/10. A first-order lag is more
-benign than a pure delay of the same size (boundaries 61 to 111 ms).
+*Timing.* The control period is 20 ms on all four robots, so the boundaries are 2.2 to 3.2
+control steps of action delay and 2.2 to 3.1 of observation delay. One step is survived 10/10 by
+every robot and two steps by at least 8/10; at three steps survival is 0/10 to 8/10 and at four
+it is 0/10. Those whole-step results need no model. Between whole steps the delayed signal is a
+blend of two samples, where a real loop would switch target part-way through the period; at 2.5
+steps the two gave 5/10 against 6/10 (Berkeley) and 0/10 against 0/10 (G1). The bisection
+brackets are fitted to ten seeds: on fifteen seeds never used elsewhere, survival at the two ends
+of each bracket was 3/15 to 9/15, close to one half, except that Apollo's bracket (63 ms) is a
+little high (7/15 already at 60 ms). All of this is in
+[examples/gap_checks.py](https://github.com/rkparikh77/humanoid-zoo/blob/main/examples/gap_checks.py).
+A first-order lag is more benign than a pure delay of the same size (boundaries 61 to 111 ms).
 
-*Bias against noise.* A constant offset breaks the policies at roughly half the amplitude that
-zero-mean noise does. The policies were trained with noise that averages out; an offset on the
-gravity vector or on joint velocity does not. Per channel, the lowest bias boundaries are on
-joint velocity (1.3 to 2.7x, where 1x is 1.5 rad/s) and gravity (1.7 to 3.2x, where 1x is 0.05).
+*Bias against noise.* A constant offset breaks the policies at 0.35 to 0.50 of the amplitude
+that zero-mean noise does. Most of that is arithmetic: uniform noise of amplitude A has RMS
+A/sqrt(3), so by RMS the ratio is 0.83 to 0.87 on three robots and 0.60 on the T1. What is left
+may be that noise averages out and an offset does not, but ten seeds do not settle a 15% gap.
+Per channel, the lowest bias boundaries are on joint velocity (1.3 to 2.7x, that is 2.0 to 4.1
+rad/s added to every joint velocity) and gravity (1.7 to 3.2x, that is 0.09 to 0.16 on each
+component, about 7 to 13 degrees of apparent tilt). Gyro bias is tolerated up to 0.64 to 1.08
+rad/s and base-velocity bias up to 0.30 to 0.45 m/s. A bias on gravity or base velocity tells the
+policy the robot is tilted or moving, and it responds as it should: with a 1x gravity bias a G1
+commanded 0.5 m/s walked at 0.66 to 1.29 m/s with its torso 5.5 to 10.7 degrees from vertical
+(nominal: 0.60 m/s, 3.4 degrees). So these boundaries measure how wrong a reading can be before
+the correct response to it ends in a fall. "Bias is the most damaging axis" is a statement
+relative to the training noise amplitudes used as units and would change with them.
 
 *Torque margin and strength.* Halving the torque limit costs nothing (10/10 on every robot), but
 scaling the whole actuator to x0.7 makes Apollo and the G1 fall 10/10 and the T1 5/10. The
@@ -128,8 +151,12 @@ on the G1), but most are survivable alone, so the joint failure rate is mainly c
 The Sobol indices in this box have to be read with care, and two post hoc additions make that
 possible (both labelled as such in the atlas):
 
-- **Sensor bias has the largest total-order index on every robot**: 0.60 [0.42, 0.82] (Apollo),
-  0.74 [0.58, 0.94] (Berkeley), 0.54 [0.33, 0.83] (G1), 0.66 [0.46, 0.92] (T1). Second is
+- **Sensor bias has the largest total-order index on every robot** (the pre-registered
+  analysis): 0.60 [0.42, 0.82] (Apollo), 0.74 [0.58, 0.94] (Berkeley), 0.54 [0.33, 0.83] (G1),
+  0.66 [0.46, 0.92] (T1). This ranking is relative to the box: the bias box (0 to 3x) reaches
+  past the one-at-a-time bias boundary (1.1 to 2.0x) on every robot, while the delay box (40 ms)
+  stops short of the delay boundary on every robot, so bias coming first partly restates how I
+  drew the box and chose the unit. Second is
   position gain on Apollo (0.55) and the T1 (0.32), action delay on the G1 (0.31), and a cluster
   of eleven axes between 0.28 and 0.35 on Berkeley.
 - How low is "no effect"? The episode is chaotic once a robot is close to falling. Rerunning the
@@ -138,12 +165,18 @@ possible (both labelled as such in the atlas):
   (Apollo), 0.10 [0.03, 0.20] (G1) and 0.21 [0.13, 0.30] (Berkeley). A total-order index near
   that floor says nothing about its axis. Only bias clears the floor's upper end with its whole
   interval on Berkeley and the G1; bias and position gain do on Apollo; ten axes do on the T1.
-- The Saltelli first-order estimator at N = 256 is too noisy to use (its sum over axes is -0.28
-  for the T1 and 1.09 for Berkeley). A binned estimator that uses all 4864 points gives stable
-  values: bias first on every robot (0.14 to 0.28, lower interval ends 0.10 to 0.24), then
-  action delay (0.07 to 0.11) and motor strength or position gain (0.04 to 0.09). Friction is
-  0.02 to 0.03 on every robot. First-order indices sum to 0.6 to 0.7, so roughly a third of the
-  variance is interaction or chaos.
+- The pre-registered Saltelli first-order estimator is reported in the atlas as specified, and
+  at N = 256 it is uninformative: its interval includes zero in 64 of the 68 axis-robot cells,
+  29 estimates are negative, and its sum over axes is 0.29, 1.09, 0.02 and -0.28 (Apollo,
+  Berkeley, G1, T1). On the Ishigami function at the same N its intervals do cover the truth
+  (92% to 99.7% of 2,000 simulated designs, `examples/sobol_coverage.py`), so the estimator is sound and simply too noisy here.
+  A post hoc binned estimator on the 512 independent A and B points gives bias first on every
+  robot (0.12 to 0.25, lower interval ends 0.08 to 0.20), then position gain or motor strength
+  (0.07 to 0.09 on Apollo and Berkeley) or action delay (0.05 to 0.07 on the G1 and T1).
+  Friction is 0.00 to 0.01 on every robot. These first-order indices sum to 0.31 to 0.50, so
+  half or more of the variance is interaction or chaos. No headline rests on the binned
+  estimator alone: bias is also first by the pre-registered total-order index and has the lowest
+  one-at-a-time boundary among the sensor axes.
 
 The prediction that action delay is among the three most important axes by total-order index
 was wrong on three robots (ranks 8, 6, 2 and 4). Delay does beat friction on every robot by
@@ -174,14 +207,21 @@ limit is close to a rectangle, each axis failing at about its own boundary whate
   binned first-order indices and the chaos floor were added after seeing this. A smaller box
   was not run.
 - Ten seeds. A 10/10 cell has a Wilson interval of [0.72, 1.00]; a boundary's bootstrap interval
-  reflects seed variation only, not grid spacing. Where the bisection bracket lies outside the
+  reflects seed variation only, not grid spacing (a zero-width interval means every seed changed
+  between the same two grid values), and a bisection bracket is fitted to those ten seeds. Where the bisection bracket lies outside the
   interval of the interpolated value, the grid was too coarse there and the bisection is the
   better number. Bisection assumes a single crossing; survival is not always monotone.
 - 148 axis-by-robot boundaries and 10 predictions were examined. No correction for
   multiple comparisons was applied; the conclusions above rest on patterns that repeat across
   all four robots, not on single cells.
 - Units for noise and bias are multiples of the training noise amplitude, which is large for
-  joint velocity (1.5 rad/s). "Bias is worse than noise" is a statement in those units.
+  joint velocity (1.5 rad/s). Every comparison of bias with noise or with another axis is a
+  statement in those units; the atlas gives the boundaries in physical units per channel. The
+  bias model (the same size on every entry, random signs, constant for the episode) is not a
+  model of any real sensor.
+- A fractional delay is a blend of two samples (first-order hold), not the mid-period switch of
+  a real zero-order-hold loop. Under action delay the policy's memory of its last action is its
+  own undelayed output, as on a robot whose policy computer stores what it sent.
 
 ## 5. What a reader should not conclude
 
@@ -193,7 +233,23 @@ limit is close to a rectangle, each axis failing at about its own boundary whate
 - Not that the released policies are fragile. They were evaluated far outside what they were
   trained for, on purpose.
 
-## 6. Reproduce
+## 6. Corrections after an independent review (2026-12-07)
+
+- The trained-box count for Apollo was 200/200. Apollo has no randomised axis, so those were the
+  same ten episodes counted twenty times; it is now 10/10 [0.72, 1.00].
+- The binned first-order estimator pooled all 4864 points of the Saltelli design. The AB points
+  repeat A's values on every axis but one, so the points were dependent; on a test function an
+  axis with no effect then got a mean index of 0.017 and an interval above zero every time. It
+  now uses the 512 independent points (mean below 0.002 for such an axis, interval above zero
+  about 10% of the time; `examples/sobol_coverage.py`). Bias stays first on every robot; the other values fell, and the sum of
+  first-order indices fell from 0.6 to 0.7 to 0.31 to 0.50.
+- "A constant bias breaks the policies at half the amplitude of noise" is now given by RMS as
+  well, and the bias boundaries in physical units, with the caveat about what a biased gravity
+  reading asks the policy to do.
+- Delay boundaries are also given in control steps, with the whole-step results that need no
+  interpolation model, and checked on seeds the atlas did not use.
+
+## 7. Reproduce
 
 ```bash
 pip install humanoid-zoo==0.2.0
@@ -202,6 +258,7 @@ for c in playground-apollo playground-berkeley playground-g1 playground-t1; do
 done
 humanoid-zoo gap atlas              # ATLAS.md and atlas/*.png
 python examples/integrator_check.py
+python examples/gap_checks.py       # held-out seeds, delay model, gravity-bias response
 ```
 
 Seeds, grids and the joint box are constants in `humanoid_zoo/gap.py` and `humanoid_zoo/atlas.py`.

@@ -21,6 +21,12 @@ run in CPU MuJoCo only.
   adapters gained `load_spec()`. An empty perturbation reproduces v0.1 episodes bit for bit;
   a test checks this against the committed v0.1 result files.
 
+Corrected before release, after an independent review: the trained-box count for Apollo (ten
+distinct episodes, not 200); the post hoc binned first-order estimator (it pooled dependent
+points and gave inputs with no effect a positive index); the atlas now gives delay boundaries in
+control steps, sensor-bias boundaries in physical units and the noise-against-bias comparison by
+RMS as well as by amplitude. `examples/gap_checks.py` holds the extra checks.
+
 No change to the v0.1 scorecard, its protocol or its numbers.
 
 ## 0.1.0 (2026-12-07)

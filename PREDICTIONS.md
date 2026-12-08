@@ -115,3 +115,26 @@ What I did not predict and should have:
   obvious next run (`--box-scale 0.5`); it was not run, to stay near the compute budget.
 - For three robots the 60 ms prediction was about right, but I gave no thought to observation
   delay, which breaks each policy at about the same delay as action delay (43 to 62 ms).
+
+## Review addendum (2026-12-07, after an independent review)
+
+Nothing above this line was changed. Corrections to the Outcome section:
+
+- **P4.** "200/200 points of each robot's trained box" was wrong for Apollo. Apollo has no
+  randomised axis upstream, so its 200 points were the same ten episodes (ten seeds at 1x noise)
+  repeated twenty times. Its count is 10/10 [0.72, 1.00]; the other three stay at 200/200
+  [0.98, 1.00]. As worded ("at least 95% of the 200 training-box points") P4 holds for three
+  robots and cannot be tested for Apollo beyond those ten episodes. All of it is for 10 s walks.
+- **P3.** Apollo's 7/10 at 60 ms is on the ten atlas seeds. On fifteen new seeds it survived 7/15
+  at 60 ms (`examples/gap_checks.py`), so the refutation for Apollo is marginal: 14/25 in all.
+- **P1 and P9.** The post hoc binned first-order estimator pooled dependent points and credited
+  axes that do nothing (see docs/DERIVATIONS.md section 10). Corrected, action_delay is 0.04 to
+  0.07 against 0.00 to 0.01 for friction (P1), and the gap between total-order and binned
+  first-order index for the three largest axes is 0.24 to 0.49 (P9). The verdicts do not change.
+- **"Constant sensor bias is the most damaging axis in the units used here."** The comparison with
+  noise "of the same size" compared equal amplitudes. A uniform noise of amplitude A has RMS
+  A/sqrt(3), so by RMS the bias boundary is 0.83 to 0.87 of the noise boundary on three robots
+  and 0.60 on the T1, not about half. Bias ranking first by total-order index is also relative
+  to the box, which reaches past the bias boundary on every robot and stops short of the delay
+  boundary. ATLAS.md now gives the bias boundaries in physical units per channel.
+- "A binned first-order estimator that uses all 4864 points" now uses the 512 independent ones.
