@@ -35,6 +35,7 @@ def main(argv=None) -> None:
     grun.add_argument("--seeds", type=int, default=10)
     grun.add_argument("--n", type=int, default=256, help="base rows of the Saltelli design; episodes = n x (axes + 2)")
     grun.add_argument("--procs", type=int, default=4)
+    grun.add_argument("--box-scale", type=float, default=1.0, help="shrink the joint box of the sobol stage towards nominal (stored separately)")
     grun.add_argument("--out", type=Path, default=Path("gap_results"))
     gat = gsub.add_parser("atlas", help="build ATLAS.md and its figures from the result files")
     gat.add_argument("--results", type=Path, default=Path("gap_results"))
@@ -74,7 +75,7 @@ def main(argv=None) -> None:
             if bad := set(stages) - set(atlas.STAGES):
                 p.error(f"unknown stages: {sorted(bad)}")
             start = time.time()
-            path = atlas.run(args.controller, stages, args.seeds, args.n, args.procs, args.out)
+            path = atlas.run(args.controller, stages, args.seeds, args.n, args.procs, args.out, args.box_scale)
             print(f"wrote {path} in {time.time() - start:.0f} s")
         else:
             atlas.write(args.results, args.out)

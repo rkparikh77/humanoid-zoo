@@ -14,15 +14,17 @@ from .adapters import controller_class
 from .gap import AXES, INTEGRATORS, GapRig, trained_ranges
 from .protocol import TRACK_COMMANDS, TRACK_DURATION, windowed
 from .scorecard import COLOURS
-from .sensitivity import crossing, crossing_interval, saltelli_design, sobol_indices
+from .sensitivity import bin_ids, binned_first_order, crossing, crossing_interval, saltelli_design, sobol_indices
 from .stats import bootstrap_mean, wilson
 
 COMMAND_NAME = "forward 0.5"
 COMMAND = TRACK_COMMANDS[COMMAND_NAME]
-STAGES = ("oat", "numerics", "sobol", "pairs", "trained")
+STAGES = ("oat", "numerics", "sobol", "pairs", "trained", "floor")
+FLOOR_EPS = 1e-9  # relative change of one input used to measure how much of ST is chaos
 BISECTIONS = 5
 PAIR_GRID = 7
 TRAINED_POINTS = 200
+POST_HOC = "sobol_x0.5"  # exploratory second joint design, see ATLAS.md section 3
 SOBOL_AXES = [k for k, a in AXES.items() if a.box]
 _rigs: dict[str, GapRig] = {}  # one per worker process
 
@@ -74,7 +76,10 @@ def _boundaries(name, rows, axis, seeds, pool) -> list[dict]:
     return out
 
 
-def run(name: str, stages=STAGES, seeds: int = 10, n: int = 256, procs: int = 4, out: Path = Path("gap_results")) -> Path:
+def run(name: str, stages=STAGES, seeds: int = 10, n: int = 256, procs: int = 4, out: Path = Path("gap_results"),
+        box_scale: float = 1.0) -> Path:
+    """box_scale shrinks the joint box of the sobol stage towards the nominal values; a scale other
+    than 1 is stored under its own key ("sobol_x0.5") and leaves the pre-registered result alone."""
     path = Path(out) / f"{name}.json"
     res = json.loads(path.read_text()) if path.exists() else {}
     seed_list = list(range(seeds))
@@ -104,18 +109,35 @@ def run(name: str, stages=STAGES, seeds: int = 10, n: int = 256, procs: int = 4,
                                for (i, t), r in zip(cells, ev([{"integrator": i, "timestep": t} for i, t in cells]))]
         if "sobol" in stages:
             lo, hi = np.array([AXES[k].box for k in SOBOL_AXES], float).T
+            nom = np.array([AXES[k].nominal for k in SOBOL_AXES], float)
+            lo, hi = nom + box_scale * (lo - nom), nom + box_scale * (hi - nom)
             a, b, ab = saltelli_design(n, len(SOBOL_AXES))
             pts = np.concatenate([a, b, ab.reshape(-1, len(SOBOL_AXES))]) * (hi - lo) + lo
             # one seed per base row, shared by A, B and every AB_i of that row
             rs = ev([dict(zip(SOBOL_AXES, p.tolist())) for p in pts], [[j % seeds] for j in range(len(pts))])
-            sob = {"axes": SOBOL_AXES, "n": n, "evaluations": len(pts)}
+            sob = {"axes": SOBOL_AXES, "n": n, "evaluations": len(pts), "box_scale": box_scale, "box": np.stack([lo, hi], 1).tolist()}
             for key in ("upright", "survived"):
                 f = np.array([r[key][0] for r in rs], float)
                 sob[key] = {"fA": f[:n].tolist(), "fB": f[n:2 * n].tolist(), "fAB": f[2 * n:].reshape(-1, n).tolist(),
                             **sobol_indices(f[:n], f[n:2 * n], f[2 * n:].reshape(-1, n))}
             k = int(sum(sob["survived"]["fA"]) + sum(sob["survived"]["fB"]))
             sob["box_survival"] = {"survived": k, "trials": 2 * n, "wilson": wilson(k, 2 * n)}
-            res["sobol"] = sob
+            res["sobol" if box_scale == 1 else f"sobol_x{box_scale:g}"] = sob
+        if "floor" in stages:
+            # Post hoc. Rerun the A rows with one input changed by a part in 1e9: a deterministic simulator returns
+            # the same episode unless it is chaotic, so the "total-order index" of this null change is the floor
+            # below which ST cannot be told from sensitivity to anything at all.
+            sob = res["sobol"]
+            lo, hi = np.array([AXES[k].box for k in SOBOL_AXES], float).T
+            pts = saltelli_design(sob["n"], len(SOBOL_AXES))[0] * (hi - lo) + lo
+            gaps = [dict(zip(SOBOL_AXES, p.tolist())) for p in pts]
+            for g in gaps:
+                g["mass_scale"] *= 1 + FLOOR_EPS
+            rs = ev(gaps, [[j % seeds] for j in range(len(pts))])
+            for key in ("upright", "survived"):
+                ix = sobol_indices(sob[key]["fA"], sob[key]["fB"], [[r[key][0] for r in rs]])
+                sob[key]["floor"], sob[key]["floor_ci"] = ix["ST"][0], ix["ST_ci"][0]
+                sob[key]["floor_changed"] = int(sum(r[key][0] != a for r, a in zip(rs, sob[key]["fA"])))
         if "pairs" in stages:
             order = np.argsort(res["sobol"]["upright"]["ST"])[::-1][:3]
             top = [SOBOL_AXES[i] for i in order]
@@ -136,7 +158,7 @@ def run(name: str, stages=STAGES, seeds: int = 10, n: int = 256, procs: int = 4,
             k = sum(r["survived"][0] for r in rs)
             res["trained_box"] = {"axes": {"noise": (1.0, 1.0), **box}, "survived": k, "trials": TRAINED_POINTS,
                                   "wilson": wilson(k, TRAINED_POINTS), "failures": [g for g, r in zip(gaps, rs) if not r["survived"][0]]}
-        res.setdefault("compute_s", {})["+".join(stages)] = round(time.time() - start, 1)
+        res.setdefault("compute_s", {})["+".join(stages) + ("" if box_scale == 1 else f" x{box_scale:g}")] = round(time.time() - start, 1)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(res, indent=1))
     return path
@@ -211,7 +233,7 @@ def markdown(results: list[dict]) -> str:
         for axis, bounds in r["boundaries"].items():
             by = {b["direction"]: b for b in bounds}
             inside = _inside(r, axis)
-            worst = min(inside, key=lambda row: sum(row["survived"])) if inside else None
+            worst = min(inside, key=lambda row: (sum(row["survived"]), -abs(row["value"] - AXES[axis].nominal))) if inside else None
             low = f"{sum(worst['survived'])}/{len(worst['survived'])} at {_num(worst['value'])}" if worst else "-"
             out.append(f"| {axis} | {AXES[axis].unit} | {_num(AXES[axis].nominal)} | {_range(r, axis)} | "
                        f"{_boundary_cell(by.get(-1))} | {_boundary_cell(by.get(1))} | {low} |")
@@ -235,16 +257,16 @@ def markdown(results: list[dict]) -> str:
             "The indices describe this box only: widen an axis and its index grows.", "",
             "![Sobol indices](atlas/sobol.png)", ""]
     for r in results:
-        s, bs = r["sobol"], r["sobol"]["box_survival"]
-        u = s["upright"]
-        out += [f"**{r['controller']}**: {bs['survived']}/{bs['trials']} of the A and B rows survived "
-                f"[{bs['wilson'][0]:.2f}, {bs['wilson'][1]:.2f}]. Sum of S1 = {np.sum(u['S1']):.2f}.", "",
-                "| Axis | Box | ST [95% CI] | S1 [95% CI] | ST, survival output |", "|---|---|---|---|---|"]
-        for i in np.argsort(u["ST"])[::-1][:6]:
-            box = AXES[s["axes"][i]].box
-            out.append(f"| {s['axes'][i]} | {_num(box[0])} to {_num(box[1])} {AXES[s['axes'][i]].unit} | {u['ST'][i]:.2f} [{u['ST_ci'][i][0]:.2f}, {u['ST_ci'][i][1]:.2f}] | "
-                       f"{u['S1'][i]:.2f} [{u['S1_ci'][i][0]:.2f}, {u['S1_ci'][i][1]:.2f}] | {s['survived']['ST'][i]:.2f} |")
-        out.append("")
+        out += _sobol_block(r, "sobol", seeds)
+    if all(POST_HOC in r for r in results):
+        ph = results[0][POST_HOC]
+        out += ["### Post hoc: a box half as wide", "",
+                "Added after seeing that few points of the pre-registered box survive, which leaves little variance to attribute. "
+                f"Every range is halved towards its nominal value; N = {ph['n']} base rows ({ph['evaluations']} episodes per robot). "
+                "This box was chosen after the first results and is exploratory; with this N the intervals are wide.", "",
+                "![Sobol indices, half box](atlas/sobol_half.png)", ""]
+        for r in results:
+            out += _sobol_block(r, POST_HOC, seeds)
     out += ["## 4. Interactions", "",
             f"Survival over {seeds} seeds on a {PAIR_GRID} x {PAIR_GRID} grid for each pair among the three axes with the largest ST "
             "for that robot. Each axis runs from its nominal value to 1.25 times its one-at-a-time boundary. "
@@ -264,6 +286,44 @@ def markdown(results: list[dict]) -> str:
         out.append(f"| {r['controller']} | {', '.join(tb['axes'])} | {'; '.join(falls) or 'none'} | "
                    f"{tb['survived']}/{tb['trials']} [{tb['wilson'][0]:.2f}, {tb['wilson'][1]:.2f}] |")
     return "\n".join(out) + "\n"
+
+
+def main_effects(s: dict, key: str = "upright", n_boot: int = 500) -> tuple[np.ndarray, np.ndarray]:
+    """Post hoc first-order indices from all n (k + 2) points of the Saltelli design (each of its matrices is a
+    uniform sample of the box), by binning, with a 95% interval from resampling the n base rows as blocks."""
+    if "_main" not in s:
+        k, n = len(s["axes"]), s["n"]
+        a, b, ab = saltelli_design(n, k)  # the design is deterministic; scaling to the box does not change the bins
+        x = np.concatenate([a[None], b[None], ab])  # (k + 2, n, k)
+        ids = np.stack([bin_ids(x[:, :, i].ravel()).reshape(k + 2, n) for i in range(k)])
+        y = np.concatenate([[s[key]["fA"]], [s[key]["fB"]], s[key]["fAB"]])  # (k + 2, n)
+        est = lambda rows: [binned_first_order(ids[i][:, rows].ravel(), y[:, rows].ravel()) for i in range(k)]
+        boots = np.array([est(rows) for rows in np.random.default_rng(0).integers(0, n, (n_boot, n))])
+        s["_main"] = np.array(est(np.arange(n))), np.percentile(boots, [2.5, 97.5], axis=0).T
+    return s["_main"]
+
+
+def _sobol_block(r: dict, key: str, seeds: int) -> list[str]:
+    s, bs = r[key], r[key]["box_survival"]
+    u = s["upright"]
+    scale = s.get("box_scale", 1.0)
+    edge = lambda axis, e: AXES[axis].nominal + scale * (e - AXES[axis].nominal)
+    alone = [f"{a} = {_num(row['value'])}: {sum(row['survived'])}/{seeds}" for a in s["axes"] for row in r["oat"][a]
+             if any(abs(row["value"] - edge(a, e)) < 1e-9 for e in AXES[a].box) and row["value"] != AXES[a].nominal and sum(row["survived"]) < seeds]
+    out = [f"**{r['controller']}**: {bs['survived']}/{bs['trials']} of the A and B rows survived "
+           f"[{bs['wilson'][0]:.2f}, {bs['wilson'][1]:.2f}]; mean fraction of time upright {np.mean(u['fA'] + u['fB']):.2f}. "
+           + (f"Chaos floor for ST: {u['floor']:.2f} [{u['floor_ci'][0]:.2f}, {u['floor_ci'][1]:.2f}] "
+              f"({u['floor_changed']}/{s['n']} episodes changed length). " if "floor" in u else "") +
+           f"One axis alone at a box edge (edges that are on the one-at-a-time grid) with a fall: "
+           f"{'; '.join(alone) or 'none'}.", "",
+           "| Axis | Box | ST [95% CI] | S1, binned, post hoc [95% CI] | S1, Saltelli estimator [95% CI] | ST, survival output |", "|---|---|---|---|---|---|"]
+    m, m_ci = main_effects(s)
+    for i in np.argsort(u["ST"])[::-1]:
+        a = s["axes"][i]
+        lo, hi = (edge(a, e) for e in AXES[a].box)
+        out.append(f"| {a} | {_num(lo)} to {_num(hi)} {AXES[a].unit} | {u['ST'][i]:.2f} [{u['ST_ci'][i][0]:.2f}, {u['ST_ci'][i][1]:.2f}] | "
+                   f"{m[i]:.2f} [{m_ci[i][0]:.2f}, {m_ci[i][1]:.2f}] | {u['S1'][i]:.2f} [{u['S1_ci'][i][0]:.2f}, {u['S1_ci'][i][1]:.2f}] | {s['survived']['ST'][i]:.2f} |")
+    return out + [""]
 
 
 def _panel_grid(n: int, cols: int = 6):
@@ -316,25 +376,29 @@ def plot_oat(r: dict, path: Path, metric: str) -> None:
     plt.close(fig)
 
 
-def plot_sobol(results: list[dict], path: Path) -> None:
+def plot_sobol(results: list[dict], path: Path, key: str = "sobol") -> None:
     import matplotlib.pyplot as plt
 
     fig, axes = plt.subplots(1, len(results), figsize=(4.2 * len(results), 5.2), sharey=True, squeeze=False)
     y = np.arange(len(SOBOL_AXES))[::-1]
     for ax, r in zip(axes[0], results):
-        u = r["sobol"]["upright"]
-        for key, off, colour, label in (("ST", 0.18, COLOURS[0], "total order ST"), ("S1", -0.18, COLOURS[1], "first order S1")):
-            v, ci = np.array(u[key]), np.array(u[key + "_ci"])
+        u = r[key]["upright"]
+        m, m_ci = main_effects(r[key])
+        for k, off, colour, label in (("ST", 0.18, COLOURS[0], "total order ST"), ("S1", -0.18, COLOURS[1], "first order S1 (binned, post hoc)")):
+            v, ci = (np.array(u[k]), np.array(u[k + "_ci"])) if k == "ST" else (m, m_ci)
             ax.barh(y + off, v, height=0.34, color=colour, label=label)
-            ax.errorbar(v, y + off, xerr=[v - ci[:, 0], ci[:, 1] - v], fmt="none", ecolor="#333333", lw=0.8)
+            ax.errorbar(v, y + off, xerr=np.clip([v - ci[:, 0], ci[:, 1] - v], 0, None), fmt="none", ecolor="#333333", lw=0.8)
         ax.axvline(0, color="#333333", lw=0.6)
+        if "floor" in u:
+            ax.axvspan(0, u["floor_ci"][1], color="#9c9c9c", alpha=0.25, lw=0, label="chaos floor for ST (95% upper bound)")
         ax.set_title(r["controller"], loc="left", fontsize=10)
         ax.set_xlabel("Share of variance of time upright")
         _style(ax)
     axes[0][0].set_yticks(y, SOBOL_AXES, fontsize=8)
-    axes[0][-1].legend(frameon=False, fontsize=8, loc="lower right")
-    fig.suptitle("Sobol indices inside the pre-registered box (bars: estimate, whiskers: 95% bootstrap). CPU MuJoCo, simulation only.", x=0.01, ha="left", fontsize=10)
-    fig.tight_layout()
+    fig.legend(*axes[0][0].get_legend_handles_labels(), frameon=False, fontsize=8, loc="lower center", ncol=3)
+    box = "the pre-registered box" if key == "sobol" else "the post hoc half-width box"
+    fig.suptitle(f"Sobol indices inside {box} (bars: estimate, whiskers: 95% bootstrap). CPU MuJoCo, simulation only.", x=0.01, ha="left", fontsize=10)
+    fig.tight_layout(rect=(0, 0.05, 1, 1))
     fig.savefig(path, dpi=110)
     plt.close(fig)
 
@@ -342,7 +406,7 @@ def plot_sobol(results: list[dict], path: Path) -> None:
 def plot_pairs(r: dict, path: Path) -> None:
     import matplotlib.pyplot as plt
 
-    fig, axes = plt.subplots(1, len(r["pairs"]), figsize=(4.4 * len(r["pairs"]), 3.9), squeeze=False)
+    fig, axes = plt.subplots(1, len(r["pairs"]), figsize=(4.6 * len(r["pairs"]), 3.9), squeeze=False, layout="constrained")
     for ax, p in zip(axes[0], r["pairs"]):
         im = ax.imshow(np.array(p["survival"]), origin="lower", vmin=0, vmax=1, cmap="viridis", aspect="auto")
         ax.contour(np.array(p["survival"]), levels=[0.5], colors="white", linewidths=1.2)
@@ -376,6 +440,8 @@ def write(results_dir: Path, out_dir: Path) -> str:
         plot_oat(r, figs / f"oat_tracking_{r['controller']}.png", "tracking")
         plot_pairs(r, figs / f"pairs_{r['controller']}.png")
     plot_sobol(results, figs / "sobol.png")
+    if all(POST_HOC in r for r in results):
+        plot_sobol(results, figs / "sobol_half.png", POST_HOC)
     md = markdown(results)
     (Path(out_dir) / "ATLAS.md").write_text(md)
     return md

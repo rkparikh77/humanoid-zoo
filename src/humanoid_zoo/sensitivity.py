@@ -37,6 +37,29 @@ def sobol_indices(fa, fb, fab, n_boot: int = 2000, seed: int = 0) -> dict:
             "ST": point[1].tolist(), "ST_ci": np.stack([lo[1], hi[1]], 1).tolist()}
 
 
+def bin_ids(x, bins: int = 8) -> np.ndarray:
+    """Equal-count bin number (0 .. bins-1) of each value of x."""
+    x = np.asarray(x, float)
+    rank = np.empty(len(x), int)
+    rank[np.argsort(x, kind="stable")] = np.arange(len(x))
+    return rank * bins // len(x)
+
+
+def binned_first_order(ids, y, bins: int = 8) -> float:
+    """First-order index of one input from any sample of it and of y: the variance of the mean of y across
+    bins of the input (ids = bin_ids(x, bins)), over the variance of y, less the part that bin means of pure
+    noise would show (the one-way ANOVA correction)."""
+    y = np.asarray(y, float)
+    var = y.var()
+    if var == 0:
+        return float("nan")
+    count = np.maximum(np.bincount(ids, minlength=bins), 1)
+    mean = np.bincount(ids, weights=y, minlength=bins) / count
+    between = (count * (mean - y.mean()) ** 2).sum() / len(y)
+    within = (var - between) * len(y) / (len(y) - bins)
+    return float((between - within * (bins - 1) / len(y)) / var)
+
+
 def crossing(values, rates, nominal: float, direction: int, level: float = 0.5) -> float:
     """Moving away from `nominal` in `direction` (+1 or -1) along the tested values, the point where the
     rate first drops below `level`, linearly interpolated. +-inf if it never does."""

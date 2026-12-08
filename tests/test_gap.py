@@ -12,7 +12,7 @@ from humanoid_zoo.adapters import REGISTRY, controller_class
 from humanoid_zoo.adapters.builtin import Puck
 from humanoid_zoo.cli import main
 from humanoid_zoo.gap import AXES, CHANNELS, GapRig, held, trained_ranges
-from humanoid_zoo.sensitivity import crossing, crossing_interval, saltelli_design, sobol_indices
+from humanoid_zoo.sensitivity import bin_ids, binned_first_order, crossing, crossing_interval, saltelli_design, sobol_indices
 
 G = 9.81
 SCALES = {c: 0.2 for c in CHANNELS}
@@ -324,6 +324,24 @@ def test_sobol_indices_of_an_additive_function_have_no_interaction():
     f = lambda u: u[..., 0] + 2 * u[..., 1]  # variances 1 : 4 : 0
     r = sobol_indices(f(a), f(b), f(ab), n_boot=50)
     assert np.allclose(r["S1"], [0.2, 0.8, 0.0], atol=0.03) and np.allclose(r["ST"], [0.2, 0.8, 0.0], atol=0.02)
+
+
+def test_binned_first_order_index_matches_the_ishigami_closed_form():
+    u = np.random.default_rng(0).uniform(size=(40000, 3))
+    est = [binned_first_order(bin_ids(u[:, i], 32), ishigami(u), 32) for i in range(3)]
+    assert np.allclose(est, ishigami_exact()[0], atol=0.02)
+    assert sorted(np.bincount(bin_ids(u[:, 0], 8)).tolist()) == [5000] * 8  # equal-count bins
+    noise = np.random.default_rng(1).normal(size=40000)
+    assert abs(binned_first_order(bin_ids(u[:, 0]), noise)) < 0.002  # the correction removes what pure noise would show
+
+
+def test_main_effects_use_every_point_of_the_design():
+    a, b, ab = saltelli_design(256, 3)
+    f = lambda u: u[..., 0] + 2 * u[..., 1]  # variances 1 : 4 : 0; 8 bins of a linear effect keep 1 - 1/64 of it
+    s = {"axes": ["x", "y", "z"], "n": 256, "upright": {"fA": f(a).tolist(), "fB": f(b).tolist(), "fAB": f(ab).tolist()}}
+    m, ci = atlas.main_effects(s, n_boot=200)
+    assert np.allclose(m, np.array([0.2, 0.8, 0.0]) * (1 - 1 / 64), atol=0.03)
+    assert np.all(ci[:, 0] <= m + 1e-9) and np.all(ci[:, 1] - ci[:, 0] < 0.15)
 
 
 def test_saltelli_design_is_a_latin_hypercube_with_radial_columns():

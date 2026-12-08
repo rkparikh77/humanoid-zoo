@@ -4,15 +4,15 @@ build-backend = "hatchling.build"
 
 [project]
 name = "humanoid-zoo"
-version = "0.1.0"
-description = "Load released humanoid locomotion policies in CPU MuJoCo through one interface and score them on the same push, tracking, survival and energy tests (simulation only)."
+version = "0.2.0"
+description = "Load released humanoid locomotion policies in CPU MuJoCo through one interface, score them on the same push, tracking, survival and energy tests, and map which unmodelled effects break them (simulation only)."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Rahil Parikh" }]
 requires-python = ">=3.10"
 dependencies = ["numpy>=1.22", "mujoco>=3.2", "onnxruntime>=1.17", "matplotlib>=3.7"]
-keywords = ["humanoid", "mujoco", "locomotion", "benchmark", "robustness", "push recovery", "reinforcement learning", "onnx", "robotics"]
+keywords = ["humanoid", "mujoco", "locomotion", "benchmark", "robustness", "push recovery", "sensitivity analysis", "reinforcement learning", "onnx", "robotics"]
 classifiers = [
   "Development Status :: 3 - Alpha",
   "Intended Audience :: Science/Research",
@@ -32,7 +32,7 @@ Homepage = "https://github.com/rkparikh77/humanoid-zoo"
 Issues = "https://github.com/rkparikh77/humanoid-zoo/issues"
 
 [tool.hatch.build.targets.sdist]
-exclude = ["media", "results", ".github"]
+exclude = ["media", "results", "gap_results", "atlas", ".github"]
 
 [tool.pytest.ini_options]
 markers = ["slow: downloads the real models and policies (run with -m slow)"]
