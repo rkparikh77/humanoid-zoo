@@ -42,6 +42,11 @@ class PlaygroundJoystick(Controller):
         self.reset()
         return model
 
+    def load_spec(self) -> mujoco.MjSpec:
+        """The same scene as an editable spec; humanoid_zoo.gap uses it to swap the floor for a heightfield."""
+        files = assets.playground_assets(self.robot_dir, self.menagerie_dir, self.menagerie_extra)
+        return mujoco.MjSpec.from_file(str(assets.playground_scene(self.robot_dir, self.scene)), assets=files)
+
     def init_state(self, model, data):
         mujoco.mj_resetDataKeyframe(model, data, model.keyframe(self.start_key).id)
 

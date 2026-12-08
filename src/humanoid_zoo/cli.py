@@ -1,4 +1,4 @@
-"""Command line: humanoid-zoo list | run | scorecard | video."""
+"""Command line: humanoid-zoo list | run | scorecard | video | gap."""
 from __future__ import annotations
 
 import argparse
@@ -26,6 +26,19 @@ def main(argv=None) -> None:
     vid.add_argument("controller", choices=sorted(REGISTRY))
     vid.add_argument("--out", type=Path, default=Path("media"))
     vid.add_argument("--push", type=float, default=1.0, help="push size in m/s (impulse / mass)")
+    gap = sub.add_parser("gap", help="reality-gap atlas: perturb the simulation and find what breaks a policy (simulation only)")
+    gsub = gap.add_subparsers(dest="gap_cmd", required=True)
+    gsub.add_parser("axes", help="list the perturbation axes, their units, grids and models")
+    grun = gsub.add_parser("run", help="run the atlas experiments for one controller and save a JSON result")
+    grun.add_argument("controller", choices=sorted(REGISTRY))
+    grun.add_argument("--stages", default="oat,numerics,sobol,pairs,trained", help="comma-separated; pairs needs oat and sobol")
+    grun.add_argument("--seeds", type=int, default=10)
+    grun.add_argument("--n", type=int, default=256, help="base rows of the Saltelli design; episodes = n x (axes + 2)")
+    grun.add_argument("--procs", type=int, default=4)
+    grun.add_argument("--out", type=Path, default=Path("gap_results"))
+    gat = gsub.add_parser("atlas", help="build ATLAS.md and its figures from the result files")
+    gat.add_argument("--results", type=Path, default=Path("gap_results"))
+    gat.add_argument("--out", type=Path, default=Path("."))
     args = p.parse_args(argv)
 
     if args.cmd == "list":
@@ -48,6 +61,24 @@ def main(argv=None) -> None:
         from .scorecard import write
 
         print(write(args.results, args.out))
+    elif args.cmd == "gap":
+        from . import atlas
+        from .gap import AXES
+
+        if args.gap_cmd == "axes":
+            for name, a in AXES.items():
+                box = f"{a.box[0]:g} to {a.box[1]:g}" if a.box else "-"
+                print(f"{name:20s} {a.unit:12s} nominal {'released' if a.nominal is None else format(a.nominal, 'g'):9s} joint box {box:12s} {a.model}")
+        elif args.gap_cmd == "run":
+            stages = tuple(s for s in args.stages.split(",") if s)
+            if bad := set(stages) - set(atlas.STAGES):
+                p.error(f"unknown stages: {sorted(bad)}")
+            start = time.time()
+            path = atlas.run(args.controller, stages, args.seeds, args.n, args.procs, args.out)
+            print(f"wrote {path} in {time.time() - start:.0f} s")
+        else:
+            atlas.write(args.results, args.out)
+            print(f"wrote {args.out / 'ATLAS.md'} and {args.out / 'atlas'}/")
     elif args.cmd == "video":
         from .media import record
 

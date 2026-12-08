@@ -74,6 +74,9 @@ class Rig:
         self.act_dofs = model.jnt_dofadr[model.actuator_trnid[:, 0]]
         one_dof = np.isin(model.jnt_type, (mujoco.mjtJoint.mjJNT_HINGE, mujoco.mjtJoint.mjJNT_SLIDE))
         self.noise_qpos = model.jnt_qposadr[one_dof]
+        # Hooks for humanoid_zoo.gap; both off here, so v0.1 episodes are unchanged.
+        self.pre_step: Callable[[mujoco.MjModel, mujoco.MjData], None] | None = None  # before every mj_step
+        self.ground: Callable[[np.ndarray], float] | None = None  # ground height under a world position
 
     def run(
         self,
@@ -92,6 +95,8 @@ class Rig:
         data.qpos[self.noise_qpos] += rng.uniform(-init_noise, init_noise, len(self.noise_qpos))
         mujoco.mj_forward(model, data)
         start_height = data.xpos[self.base][2]
+        if self.ground:
+            start_height -= self.ground(data.xpos[self.base])
         command_fn = command if callable(command) else (lambda t: command)
         dt = model.opt.timestep
         rows, energy, fell = [], 0.0, False
@@ -111,6 +116,8 @@ class Rig:
                             forces[i] = size * np.array([np.cos(ang), np.sin(ang), 0.0])
                         force += forces[i]
                 data.xfrc_applied[self.torso, :3] = force
+                if self.pre_step:
+                    self.pre_step(model, data)
                 mujoco.mj_step(model, data)
                 k += 1
                 torque = data.qfrc_actuator[self.act_dofs] + data.qfrc_passive[self.act_dofs]
@@ -126,7 +133,7 @@ class Rig:
             rows.append((k * dt, *pos, c * vel6[3] + s * vel6[4], -s * vel6[3] + c * vel6[4], vel6[2], tilt, energy))
             if on_step:
                 on_step(model, data, data.xfrc_applied[self.torso, :3])
-            if fallen(tilt, pos[2], start_height):
+            if fallen(tilt, pos[2] - self.ground(pos) if self.ground else pos[2], start_height):
                 fell = True
                 break
         a = np.array(rows)
