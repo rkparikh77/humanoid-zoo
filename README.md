@@ -290,7 +290,7 @@ If you use the policies or models, cite and credit their authors, not this proje
 
 ```bash
 pip install -e ".[test,video]"
-pytest            # 60 tests. 39 for the atlas: every perturbation against a known answer (a delay of k steps shifts the action sequence by k, lag step response, noise amplitude, friction stopping distance, slope by ray cast, Ishigami indices), and 21 harness tests on a built-in 2 kg puck and a falling pole: exact impulse, known velocity, energy, fall rule, determinism, intervals and their coverage, commands inside the trained ranges
+pytest            # 61 tests. 40 for the atlas: every perturbation against a known answer (a delay of k steps shifts the action sequence by k, lag step response, noise amplitude, friction stopping distance, slope by ray cast, Ishigami indices), and 21 harness tests on a built-in 2 kg puck and a falling pole: exact impulse, known velocity, energy, fall rule, determinism, intervals and their coverage, commands inside the trained ranges
 pytest -m slow    # 36 tests; 16 for the atlas on the real robots (an empty perturbation reproduces the committed v0.1 results bit for bit; every axis really changes the episode; friction, contact softness and slope reach the foot contacts); the other 20 download the four real controllers; each must walk 10 s, stand 10 s, reach the push window without falling, match its upstream play script exactly, and observe the velocity the harness measures
 ```
 
