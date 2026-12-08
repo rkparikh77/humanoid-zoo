@@ -79,32 +79,39 @@ Everything above this line is as written before the runs. Numbers are from
 [ATLAS.md](https://github.com/rkparikh77/humanoid-zoo/blob/main/ATLAS.md) and
 `gap_results/*.json`; all of it is CPU MuJoCo simulation.
 
+Correction made the same day: the first joint (Saltelli) run numbered its stacked points
+straight through when assigning seeds, so the B block and 14 of the 17 AB blocks used a different
+seed from the A block on the same row, against the design stated above. A review caught it from
+the pattern in the indices. The joint, chaos-floor and pair stages were rerun with the fix (a test
+now guards it); the verdicts for P1, P2 and P9 below are from the corrected run. The
+one-at-a-time, numerics and trained-box stages were not affected.
+
 | # | Verdict | What happened |
 |---|---|---|
-| P1 | Not refuted, but not established | The total-order index of action_delay is above that of friction for all four robots (Apollo 0.27 vs 0.24, Berkeley 0.42 vs 0.33, G1 0.48 vs 0.46, T1 0.36 vs 0.23), which is the stated test. Every pair of 95% intervals overlaps. The post hoc binned first-order index points the same way (0.06 to 0.10 against 0.02 for friction on every robot). |
-| P2 | **Refuted** | By total-order index, action_delay ranks 6th (Apollo), 3rd (Berkeley), 7th (G1) and 5th (T1) of 17. Sensor bias ranks first or joint first on every robot. |
+| P1 | Not refuted, but not established | The total-order index of action_delay is above that of friction for all four robots (Apollo 0.19 vs 0.16, Berkeley 0.33 vs 0.28, G1 0.31 vs 0.14, T1 0.24 vs 0.08), which is the stated test. The 95% intervals overlap on every robot (only slightly on the T1). The post hoc binned first-order index points the same way (0.07 to 0.11 against 0.02 to 0.03 for friction). |
+| P2 | **Refuted** | By total-order index, action_delay ranks 8th (Apollo), 6th (Berkeley), 2nd (G1) and 4th (T1) of 17. Sensor bias ranks first on every robot. |
 | P3 | **Refuted** | Apollo survives 7/10 at 60 ms; its boundary is 63 ms (bisection). The other three are below 60 ms: Berkeley 55, G1 44, T1 58 ms. |
 | P4 | Confirmed | No one-at-a-time value inside an upstream randomisation range produced a fall (10/10 everywhere), and 200/200 points of each robot's trained box survived [0.98, 1.00]. |
 | P5 | **Refuted** for the G1 | No robot fell at 1x noise. The all-channel boundary is above 3x for Apollo (3.2), Berkeley (4.2) and T1 (3.5), but the G1's is 2.2x and it fell 10/10 at 3x. |
-| P6 | **Refuted** for Apollo | Berkeley, G1 and T1: 10/10 for all four integrators at the released timestep and below. Apollo (released: implicitfast, 5 ms) fell 10/10 under Euler at 2 to 5 ms and under RK4 at 4 and 5 ms, and 3/10 under RK4 at 2.5 ms. [examples/integrator_check.py](https://github.com/rkparikh77/humanoid-zoo/blob/main/examples/integrator_check.py) shows that with no policy in the loop the Apollo model itself diverges under Euler from 2.5 ms and under RK4 from 4 ms (its actuators carry a velocity gain that explicit integration cannot handle at those steps), so most of this is the simulator, not the policy. The Euler 2 ms and RK4 2.5 ms cells (model stable alone, falls with the policy) are the exceptions and are not explained. |
+| P6 | **Refuted** for Apollo | Berkeley, G1 and T1: 10/10 for all four integrators at the released timestep and below. Apollo (released: implicitfast, 5 ms) fell 10/10 under Euler at 2 to 5 ms and under RK4 at 4 and 5 ms, and 3/10 under RK4 at 2.5 ms. [examples/integrator_check.py](https://github.com/rkparikh77/humanoid-zoo/blob/main/examples/integrator_check.py) shows that with no policy in the loop the Apollo model itself diverges under Euler from 2.5 ms and under RK4 from 4 ms, so most of this is the simulator, not the policy. The Euler 2 ms and RK4 2.5 ms cells (model stable alone, falls with the policy) are the exceptions and are not explained. |
 | P7 | **Refuted** | Downhill, every robot survived 10/10 at -10 degrees; boundaries are -13 to -19 degrees. Uphill, Apollo was never below 9/10 up to +20 and Berkeley's boundary is +19 degrees; only the G1 (+8.8) and T1 (+5.4) are below 10. Roughness boundaries are 5.9 to 7.8 cm, above the predicted 5 cm; three robots survived 6/10 or more at 6 cm. |
 | P8 | Confirmed | 10/10 at half the torque limit for every robot. Boundaries: 0.28 to 0.45 of the limit. |
-| P9 | Confirmed, with a caveat | For every robot each of the three largest total-order indices exceeds the post hoc binned first-order index of the same axis by 0.30 to 0.56. The post hoc chaos floor (the index of a change of one part in 1e9) is 0.02 to 0.19, so part of that gap is sensitivity to anything at all. The 2-D maps show the interaction directly: the 50% contours are diagonal, not rectangular. |
+| P9 | Confirmed, with a caveat | For every robot each of the three largest total-order indices exceeds the first-order index of the same axis by more than 0.1 (0.26 to 0.51 with the Saltelli estimator, 0.19 to 0.46 with the post hoc binned one). The post hoc chaos floor (the index of a change of one part in 1e9) is 0.02 to 0.21, so for the second and third axes part of that gap is sensitivity to anything at all; for bias the gap (0.41 to 0.45) is above the floor's upper interval end on every robot. The 2-D maps show interaction directly on some pairs (diagonal 50% contours) and none on others. |
 | P10 | Not refuted as worded; half right | Apollo has the narrowest friction interval (boundary 0.29; Berkeley 0.11, G1 0.23, T1 none down to 0.05). On mass the G1 is narrower (upper boundary 1.25 against Apollo's 1.29). No robot is narrower on both. |
 
 What I did not predict and should have:
 
 - **Constant sensor bias is the most damaging axis in the units used here.** Its boundary is 1.1 to
   2.0 times the training noise amplitude on every robot, well below the 2.2 to 4.2 for zero-mean
-  noise of the same size. It has the largest binned first-order index on all four robots, and the
-  largest total-order index on three (tied with two other axes on the G1). Training randomised noise but not bias.
-- **The joint box was too harsh to resolve the indices well.** Only 18 to 50 of 512 points
-  survived (4% to 10%), although every axis alone is survivable over most of its range. That is
+  noise of the same size. It has the largest total-order index and the largest binned
+  first-order index on all four robots. Training randomised noise but not bias.
+- **The joint box was too harsh to resolve the indices well.** Only 18 to 41 of 512 points
+  survived (4% to 8%), although every axis alone is survivable over most of its range. That is
   itself the main interaction result, but it leaves the Sobol analysis describing time-to-fall
-  in a mostly failing regime, where the Saltelli first-order estimator at N = 256 is noise (its
-  sum over axes was -0.5 for Apollo and 1.7 for Berkeley, where a valid set sums to at most 1). Two post hoc additions address this: a binned
-  first-order estimator that uses all 4864 points, and a measured chaos floor for the
-  total-order index. A box half as wide is the obvious next run (`--box-scale 0.5`); it was not
-  run, to stay near the compute budget.
-- For three axes the 60 ms prediction was about right, but I gave no thought to observation
+  in a mostly failing regime, where the Saltelli first-order estimator at N = 256 is too noisy
+  to use (its sum over axes was -0.28 for the T1 and 1.09 for Berkeley; a valid set sums to at
+  most 1). Two post hoc additions address this: a binned first-order estimator that uses all
+  4864 points, and a measured chaos floor for the total-order index. A box half as wide is the
+  obvious next run (`--box-scale 0.5`); it was not run, to stay near the compute budget.
+- For three robots the 60 ms prediction was about right, but I gave no thought to observation
   delay, which breaks each policy at about the same delay as action delay (43 to 62 ms).

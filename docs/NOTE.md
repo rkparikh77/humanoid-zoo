@@ -59,7 +59,9 @@ before any perturbed run:
 4. Survival at every tested value inside a trained range, and of 200 points drawn from each
    robot's whole trained box with noise at the training amplitude.
 
-About 10,600 episodes per robot, 42,300 in all.
+About 10,600 episodes per robot, 42,300 in all, plus 26,400 for a rerun of the joint stages: the
+first run assigned seeds to the stacked design by its running index, which broke the common-seed
+pairing for most blocks. It was found in review, fixed, tested and rerun; PREDICTIONS.md records it.
 
 ## 3. Results
 
@@ -117,38 +119,42 @@ rotor inertia is 9.8 at 5 ms, where explicit Euler on a bare damped rotor is uns
 integrator is the simulator's stability, not the policy. Two cells (Euler 2 ms, RK4 2.5 ms) are
 stable without the policy and fail with it; I have no explanation for those.
 
-**3.4 Jointly, effects compound.** In the pre-registered box only 30, 50, 18 and 39 of 512
-independent points survived (Apollo, Berkeley, G1, T1; Wilson intervals within 0.02 to 0.13),
-and the mean time upright was 18% to 28% of the episode. A few box edges are fatal alone (bias
+**3.4 Jointly, effects compound.** In the pre-registered box only 29, 41, 18 and 32 of 512
+independent points survived (Apollo, Berkeley, G1, T1; Wilson intervals within 0.02 to 0.11),
+and the mean time upright was 18% to 27% of the episode. A few box edges are fatal alone (bias
 at 3x on every robot; position gain at x0.7 on Apollo, the G1 and the T1; noise at 3x
 on the G1), but most are survivable alone, so the joint failure rate is mainly compounding.
 
 The Sobol indices in this box have to be read with care, and two post hoc additions make that
 possible (both labelled as such in the atlas):
 
-- The Saltelli first-order estimator at N = 256 is noise here (its sum over axes is -0.5 for
-  Apollo and 1.7 for Berkeley). A binned estimator that uses all 4864 points gives stable
-  values. **Sensor bias has the largest first-order index on every robot** (0.14 to 0.28, lower
-  interval ends 0.11 to 0.23), followed by action delay (0.06 to 0.10) and motor strength or
-  position gain (0.03 to 0.09). Friction is 0.02 to 0.03 on every robot. First-order indices sum to 0.5
-  to 0.7.
-- Total-order indices are large for almost every axis (0.2 to 0.6), including ones that are
-  harmless alone. Part of that is chaos: rerunning the same points with one input changed by
-  one part in 1e9 changes the length of 78 to 187 of 256 episodes and gives a "total-order
-  index" of 0.02 [0.00, 0.05] (T1), 0.09 [0.04, 0.17] (Apollo), 0.11 [0.03, 0.21] (G1) and
-  0.19 [0.13, 0.27] (Berkeley). A total-order index near that floor says nothing about its axis.
-  Above it, bias leads on Apollo, Berkeley and T1 (0.57 to 0.68); on the G1, actuator lag, slope
-  and bias tie at 0.57 with wide intervals.
+- **Sensor bias has the largest total-order index on every robot**: 0.60 [0.42, 0.82] (Apollo),
+  0.74 [0.58, 0.94] (Berkeley), 0.54 [0.33, 0.83] (G1), 0.66 [0.46, 0.92] (T1). Second is
+  position gain on Apollo (0.55) and the T1 (0.32), action delay on the G1 (0.31), and a cluster
+  of eleven axes between 0.28 and 0.35 on Berkeley.
+- How low is "no effect"? The episode is chaotic once a robot is close to falling. Rerunning the
+  same points with one input changed by one part in 1e9 changes the length of 78 to 187 of 256
+  episodes and gives a "total-order index" of 0.02 [0.01, 0.06] (T1), 0.10 [0.04, 0.18]
+  (Apollo), 0.10 [0.03, 0.20] (G1) and 0.21 [0.13, 0.30] (Berkeley). A total-order index near
+  that floor says nothing about its axis. Only bias clears the floor's upper end with its whole
+  interval on Berkeley and the G1; bias and position gain do on Apollo; ten axes do on the T1.
+- The Saltelli first-order estimator at N = 256 is too noisy to use (its sum over axes is -0.28
+  for the T1 and 1.09 for Berkeley). A binned estimator that uses all 4864 points gives stable
+  values: bias first on every robot (0.14 to 0.28, lower interval ends 0.10 to 0.24), then
+  action delay (0.07 to 0.11) and motor strength or position gain (0.04 to 0.09). Friction is
+  0.02 to 0.03 on every robot. First-order indices sum to 0.6 to 0.7, so roughly a third of the
+  variance is interaction or chaos.
 
 The prediction that action delay is among the three most important axes by total-order index
-was wrong (ranks 6, 3, 7 and 5). It is second or fourth by the binned first-order index. Delay
-does beat friction on every robot by either index, but with overlapping intervals.
+was wrong on three robots (ranks 8, 6, 2 and 4). Delay does beat friction on every robot by
+either index, with overlapping intervals.
 
-**3.5 Pairs.** The 2-D maps show 50% contours that run diagonally. For the Berkeley policy,
-position gain x0.75 is survived 10/10 alone and bias 1.25x is survived 9/10 alone; together
-4/10. Action delay and position gain interact less (the contour is close to a rectangle until
-both are near their own limits). The maps are 10 seeds per cell, so single cells are uncertain
-by about 0.3.
+**3.5 Pairs.** The maps cover the pairs among each robot's three largest total-order axes; 10
+seeds per cell, so a single cell is uncertain by about 0.3. Some pairs interact strongly. On
+Apollo, position gain x0.86 and velocity gain x1.94 are each survived 10/10 alone and 0/10
+together. On Berkeley, position gain x0.75 is survived 10/10 alone and bias 1.25x 9/10 alone;
+together 4/10. Others barely interact: on the T1 the map of position gain against torque
+limit is close to a rectangle, each axis failing at about its own boundary whatever the other does.
 
 ## 4. Limitations
 
@@ -164,7 +170,7 @@ by about 0.3.
 - The policies were trained in MJX or MuJoCo Warp and run here in C MuJoCo. The nominal point is
   already across one sim-to-sim gap.
 - The joint box is my guess, fixed in advance. Sobol indices describe that box only, and in it
-  4% to 10% of points survive, so they mostly describe time-to-fall, which is chaotic. The
+  4% to 8% of points survive, so they mostly describe time-to-fall, which is chaotic. The
   binned first-order indices and the chaos floor were added after seeing this. A smaller box
   was not run.
 - Ten seeds. A 10/10 cell has a Wilson interval of [0.72, 1.00]; a boundary's bootstrap interval

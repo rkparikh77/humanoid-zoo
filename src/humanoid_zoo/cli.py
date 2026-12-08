@@ -31,7 +31,7 @@ def main(argv=None) -> None:
     gsub.add_parser("axes", help="list the perturbation axes, their units, grids and models")
     grun = gsub.add_parser("run", help="run the atlas experiments for one controller and save a JSON result")
     grun.add_argument("controller", choices=sorted(REGISTRY))
-    grun.add_argument("--stages", default="oat,numerics,sobol,pairs,trained", help="comma-separated; pairs needs oat and sobol")
+    grun.add_argument("--stages", default="oat,numerics,sobol,floor,pairs,trained", help="comma-separated; pairs needs oat and sobol, floor needs sobol")
     grun.add_argument("--seeds", type=int, default=10)
     grun.add_argument("--n", type=int, default=256, help="base rows of the Saltelli design; episodes = n x (axes + 2)")
     grun.add_argument("--procs", type=int, default=4)

@@ -44,6 +44,12 @@ def evaluate(name: str, gap: dict, seeds) -> dict:
     return out
 
 
+def row_seeds(total: int, n: int, seeds: int) -> list[list[int]]:
+    """One seed per point of a design stacked in blocks of n rows (A, B, AB_1, ...): row j of every block
+    gets seed j mod seeds, so the differences inside the Sobol estimators are taken at a common seed."""
+    return [[(i % n) % seeds] for i in range(total)]
+
+
 def bisect(name: str, axis: str, good: float, bad: float, seeds) -> list[float]:
     """Halve the bracket [good, bad] (survival >= 50% at good, < 50% at bad) BISECTIONS times."""
     for _ in range(BISECTIONS):
@@ -114,7 +120,7 @@ def run(name: str, stages=STAGES, seeds: int = 10, n: int = 256, procs: int = 4,
             a, b, ab = saltelli_design(n, len(SOBOL_AXES))
             pts = np.concatenate([a, b, ab.reshape(-1, len(SOBOL_AXES))]) * (hi - lo) + lo
             # one seed per base row, shared by A, B and every AB_i of that row
-            rs = ev([dict(zip(SOBOL_AXES, p.tolist())) for p in pts], [[j % seeds] for j in range(len(pts))])
+            rs = ev([dict(zip(SOBOL_AXES, p.tolist())) for p in pts], row_seeds(len(pts), n, seeds))
             sob = {"axes": SOBOL_AXES, "n": n, "evaluations": len(pts), "box_scale": box_scale, "box": np.stack([lo, hi], 1).tolist()}
             for key in ("upright", "survived"):
                 f = np.array([r[key][0] for r in rs], float)
@@ -133,7 +139,7 @@ def run(name: str, stages=STAGES, seeds: int = 10, n: int = 256, procs: int = 4,
             gaps = [dict(zip(SOBOL_AXES, p.tolist())) for p in pts]
             for g in gaps:
                 g["mass_scale"] *= 1 + FLOOR_EPS
-            rs = ev(gaps, [[j % seeds] for j in range(len(pts))])
+            rs = ev(gaps, row_seeds(len(pts), len(pts), seeds))
             for key in ("upright", "survived"):
                 ix = sobol_indices(sob[key]["fA"], sob[key]["fB"], [[r[key][0] for r in rs]])
                 sob[key]["floor"], sob[key]["floor_ci"] = ix["ST"][0], ix["ST_ci"][0]
@@ -154,7 +160,7 @@ def run(name: str, stages=STAGES, seeds: int = 10, n: int = 256, procs: int = 4,
             box = {k: v for k, v in ranges.items() if AXES[k].box and k != "noise"}
             u = np.random.default_rng(1).uniform(size=(TRAINED_POINTS, len(box)))
             gaps = [{"noise": 1.0, **{k: lo + x * (hi - lo) for x, (k, (lo, hi)) in zip(row, box.items())}} for row in u]
-            rs = ev(gaps, [[j % seeds] for j in range(TRAINED_POINTS)])
+            rs = ev(gaps, row_seeds(TRAINED_POINTS, TRAINED_POINTS, seeds))
             k = sum(r["survived"][0] for r in rs)
             res["trained_box"] = {"axes": {"noise": (1.0, 1.0), **box}, "survived": k, "trials": TRAINED_POINTS,
                                   "wilson": wilson(k, TRAINED_POINTS), "failures": [g for g, r in zip(gaps, rs) if not r["survived"][0]]}
@@ -316,12 +322,12 @@ def _sobol_block(r: dict, key: str, seeds: int) -> list[str]:
               f"({u['floor_changed']}/{s['n']} episodes changed length). " if "floor" in u else "") +
            f"One axis alone at a box edge (edges that are on the one-at-a-time grid) with a fall: "
            f"{'; '.join(alone) or 'none'}.", "",
-           "| Axis | Box | ST [95% CI] | S1, binned, post hoc [95% CI] | S1, Saltelli estimator [95% CI] | ST, survival output |", "|---|---|---|---|---|---|"]
+           "| Axis | Box | Trained range | ST [95% CI] | S1, binned, post hoc [95% CI] | S1, Saltelli estimator [95% CI] | ST, survival output |", "|---|---|---|---|---|---|---|"]
     m, m_ci = main_effects(s)
     for i in np.argsort(u["ST"])[::-1]:
         a = s["axes"][i]
         lo, hi = (edge(a, e) for e in AXES[a].box)
-        out.append(f"| {a} | {_num(lo)} to {_num(hi)} {AXES[a].unit} | {u['ST'][i]:.2f} [{u['ST_ci'][i][0]:.2f}, {u['ST_ci'][i][1]:.2f}] | "
+        out.append(f"| {a} | {_num(lo)} to {_num(hi)} {AXES[a].unit} | {_range(r, a)} | {u['ST'][i]:.2f} [{u['ST_ci'][i][0]:.2f}, {u['ST_ci'][i][1]:.2f}] | "
                    f"{m[i]:.2f} [{m_ci[i][0]:.2f}, {m_ci[i][1]:.2f}] | {u['S1'][i]:.2f} [{u['S1_ci'][i][0]:.2f}, {u['S1_ci'][i][1]:.2f}] | {s['survived']['ST'][i]:.2f} |")
     return out + [""]
 

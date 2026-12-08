@@ -376,6 +376,14 @@ def test_evaluate_scores_the_walking_task_per_seed():
     assert slow["survived"] == [1] and np.isfinite(slow["lin_rmse"][0])
 
 
+def test_every_block_of_the_design_gives_row_j_the_same_seed():
+    """256 is not a multiple of 10: numbering the stacked points straight through would give B and
+    most AB blocks a different seed from A on the same row."""
+    n, k, seeds = 256, 17, 10
+    s = np.array(atlas.row_seeds(n * (k + 2), n, seeds)).reshape(k + 2, n)
+    assert np.array_equal(s, np.tile(np.arange(n) % seeds, (k + 2, 1)))
+
+
 def test_bisection_brackets_a_known_threshold(monkeypatch):
     monkeypatch.setattr(atlas, "evaluate", lambda name, gap, seeds: {"survived": [int(gap["action_delay"] < 37.0)] * 4})
     good, bad = atlas.bisect("x", "action_delay", 20.0, 60.0, range(4))

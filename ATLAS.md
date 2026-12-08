@@ -200,93 +200,93 @@ All 17 continuous axes varied together and uniformly inside the box fixed in PRE
 
 ![Sobol indices](atlas/sobol.png)
 
-**playground-apollo**: 30/512 of the A and B rows survived [0.04, 0.08]; mean fraction of time upright 0.23. Chaos floor for ST: 0.09 [0.04, 0.17] (187/256 episodes changed length). One axis alone at a box edge (edges that are on the one-at-a-time grid) with a fall: motor_strength = 0.7: 0/10; kp_scale = 0.7: 0/10; noise = 3: 8/10; bias = 3: 0/10; friction = 0.3: 6/10.
+**playground-apollo**: 29/512 of the A and B rows survived [0.04, 0.08]; mean fraction of time upright 0.23. Chaos floor for ST: 0.10 [0.04, 0.18] (187/256 episodes changed length). One axis alone at a box edge (edges that are on the one-at-a-time grid) with a fall: motor_strength = 0.7: 0/10; kp_scale = 0.7: 0/10; noise = 3: 8/10; bias = 3: 0/10; friction = 0.3: 6/10.
 
-| Axis | Box | ST [95% CI] | S1, binned, post hoc [95% CI] | S1, Saltelli estimator [95% CI] | ST, survival output |
-|---|---|---|---|---|---|
-| bias | 0 to 3 x training | 0.57 [0.39, 0.78] | 0.20 [0.16, 0.27] | 0.12 [-0.04, 0.32] | 0.67 |
-| kp_scale | 0.7 to 1.3 x | 0.45 [0.29, 0.64] | 0.09 [0.06, 0.14] | 0.12 [-0.02, 0.29] | 0.57 |
-| motor_strength | 0.7 to 1.1 x | 0.40 [0.26, 0.56] | 0.09 [0.05, 0.17] | -0.11 [-0.31, 0.08] | 0.60 |
-| obs_delay | 0 to 40 ms | 0.31 [0.19, 0.44] | 0.03 [0.02, 0.09] | -0.06 [-0.25, 0.14] | 0.46 |
-| kd_scale | 0.5 to 2 x | 0.27 [0.16, 0.42] | 0.01 [0.01, 0.05] | -0.01 [-0.09, 0.07] | 0.53 |
-| action_delay | 0 to 40 ms | 0.27 [0.19, 0.36] | 0.06 [0.03, 0.13] | -0.11 [-0.26, 0.05] | 0.46 |
-| mass_scale | 0.85 to 1.15 x | 0.26 [0.15, 0.40] | 0.02 [0.01, 0.06] | 0.03 [-0.08, 0.14] | 0.50 |
-| friction | 0.3 to 1 coefficient | 0.24 [0.15, 0.37] | 0.02 [0.02, 0.06] | 0.07 [-0.06, 0.23] | 0.35 |
-| noise | 0 to 3 x training | 0.24 [0.15, 0.34] | 0.02 [0.01, 0.07] | -0.10 [-0.26, 0.06] | 0.35 |
-| solref_scale | 0.5 to 2 x | 0.23 [0.15, 0.33] | 0.01 [0.00, 0.05] | -0.09 [-0.27, 0.08] | 0.35 |
-| armature_scale | 1 to 2 x | 0.23 [0.13, 0.36] | 0.01 [0.01, 0.06] | -0.02 [-0.10, 0.06] | 0.42 |
-| roughness | 0 to 3 cm | 0.22 [0.14, 0.33] | 0.02 [0.01, 0.06] | -0.06 [-0.23, 0.10] | 0.25 |
-| slope | -5 to 5 deg | 0.21 [0.13, 0.32] | 0.00 [0.00, 0.04] | -0.08 [-0.22, 0.03] | 0.35 |
-| frictionloss_scale | 0.5 to 2 x | 0.21 [0.13, 0.31] | 0.01 [0.00, 0.05] | -0.12 [-0.28, 0.06] | 0.42 |
-| com_offset | -3 to 3 cm | 0.19 [0.11, 0.28] | 0.01 [0.01, 0.05] | -0.01 [-0.16, 0.15] | 0.39 |
-| actuator_lag | 0 to 30 ms | 0.14 [0.08, 0.22] | 0.01 [0.01, 0.05] | -0.02 [-0.15, 0.14] | 0.25 |
-| torque_limit | 0.5 to 1 x | 0.10 [0.05, 0.16] | 0.01 [0.00, 0.05] | -0.04 [-0.10, 0.02] | 0.21 |
+| Axis | Box | Trained range | ST [95% CI] | S1, binned, post hoc [95% CI] | S1, Saltelli estimator [95% CI] | ST, survival output |
+|---|---|---|---|---|---|---|
+| bias | 0 to 3 x training | not randomised | 0.60 [0.42, 0.82] | 0.19 [0.15, 0.26] | 0.12 [-0.04, 0.34] | 0.69 |
+| kp_scale | 0.7 to 1.3 x | not randomised | 0.55 [0.36, 0.79] | 0.09 [0.07, 0.16] | 0.04 [-0.07, 0.17] | 0.73 |
+| kd_scale | 0.5 to 2 x | not randomised | 0.27 [0.16, 0.40] | 0.01 [0.01, 0.06] | -0.01 [-0.08, 0.08] | 0.37 |
+| mass_scale | 0.85 to 1.15 x | not randomised | 0.27 [0.15, 0.41] | 0.03 [0.01, 0.08] | 0.05 [-0.04, 0.17] | 0.51 |
+| motor_strength | 0.7 to 1.1 x | not randomised | 0.25 [0.14, 0.38] | 0.08 [0.05, 0.15] | -0.10 [-0.23, 0.01] | 0.29 |
+| frictionloss_scale | 0.5 to 2 x | not randomised | 0.25 [0.13, 0.40] | 0.01 [0.01, 0.05] | 0.01 [-0.05, 0.08] | 0.55 |
+| obs_delay | 0 to 40 ms | not randomised | 0.25 [0.14, 0.38] | 0.03 [0.01, 0.09] | 0.09 [-0.01, 0.21] | 0.51 |
+| action_delay | 0 to 40 ms | not randomised | 0.19 [0.11, 0.29] | 0.07 [0.03, 0.14] | 0.06 [-0.03, 0.17] | 0.26 |
+| noise | 0 to 3 x training | 0 to 1 | 0.18 [0.09, 0.28] | 0.02 [0.01, 0.07] | 0.03 [-0.07, 0.18] | 0.29 |
+| armature_scale | 1 to 2 x | not randomised | 0.18 [0.09, 0.29] | 0.01 [0.01, 0.06] | 0.04 [-0.04, 0.13] | 0.40 |
+| friction | 0.3 to 1 coefficient | not randomised | 0.16 [0.09, 0.25] | 0.03 [0.02, 0.07] | 0.03 [-0.08, 0.17] | 0.26 |
+| solref_scale | 0.5 to 2 x | not randomised | 0.13 [0.06, 0.23] | 0.01 [0.01, 0.06] | -0.02 [-0.08, 0.03] | 0.18 |
+| com_offset | -3 to 3 cm | not randomised | 0.12 [0.05, 0.20] | 0.01 [0.01, 0.06] | 0.00 [-0.06, 0.07] | 0.29 |
+| actuator_lag | 0 to 30 ms | not randomised | 0.11 [0.05, 0.19] | 0.01 [0.01, 0.05] | -0.04 [-0.08, 0.01] | 0.22 |
+| roughness | 0 to 3 cm | not randomised | 0.11 [0.05, 0.18] | 0.02 [0.01, 0.06] | 0.04 [-0.03, 0.14] | 0.26 |
+| torque_limit | 0.5 to 1 x | not randomised | 0.10 [0.05, 0.16] | 0.00 [0.00, 0.04] | -0.04 [-0.08, 0.01] | 0.22 |
+| slope | -5 to 5 deg | not randomised | 0.10 [0.05, 0.16] | 0.00 [0.00, 0.05] | -0.03 [-0.07, 0.02] | 0.26 |
 
-**playground-berkeley**: 50/512 of the A and B rows survived [0.07, 0.13]; mean fraction of time upright 0.28. Chaos floor for ST: 0.19 [0.13, 0.27] (145/256 episodes changed length). One axis alone at a box edge (edges that are on the one-at-a-time grid) with a fall: bias = 3: 1/10.
+**playground-berkeley**: 41/512 of the A and B rows survived [0.06, 0.11]; mean fraction of time upright 0.27. Chaos floor for ST: 0.21 [0.13, 0.30] (145/256 episodes changed length). One axis alone at a box edge (edges that are on the one-at-a-time grid) with a fall: bias = 3: 1/10.
 
-| Axis | Box | ST [95% CI] | S1, binned, post hoc [95% CI] | S1, Saltelli estimator [95% CI] | ST, survival output |
-|---|---|---|---|---|---|
-| bias | 0 to 3 x training | 0.68 [0.54, 0.87] | 0.28 [0.23, 0.35] | 0.29 [0.06, 0.54] | 0.75 |
-| kp_scale | 0.7 to 1.3 x | 0.44 [0.31, 0.58] | 0.04 [0.03, 0.09] | 0.21 [0.04, 0.41] | 0.62 |
-| action_delay | 0 to 40 ms | 0.42 [0.31, 0.55] | 0.10 [0.06, 0.17] | 0.21 [0.04, 0.41] | 0.58 |
-| noise | 0 to 3 x training | 0.38 [0.27, 0.51] | 0.03 [0.01, 0.08] | 0.04 [-0.10, 0.20] | 0.49 |
-| com_offset | -3 to 3 cm | 0.37 [0.27, 0.50] | 0.01 [0.01, 0.05] | 0.18 [0.02, 0.36] | 0.55 |
-| actuator_lag | 0 to 30 ms | 0.37 [0.27, 0.48] | 0.02 [0.01, 0.06] | 0.10 [-0.07, 0.28] | 0.51 |
-| kd_scale | 0.5 to 2 x | 0.37 [0.25, 0.51] | 0.01 [0.00, 0.04] | 0.06 [-0.04, 0.17] | 0.47 |
-| armature_scale | 1 to 2 x | 0.36 [0.26, 0.50] | 0.01 [0.01, 0.05] | 0.17 [0.01, 0.35] | 0.53 |
-| obs_delay | 0 to 40 ms | 0.35 [0.24, 0.49] | 0.05 [0.03, 0.10] | 0.07 [-0.04, 0.20] | 0.49 |
-| slope | -5 to 5 deg | 0.35 [0.24, 0.48] | 0.01 [0.01, 0.04] | 0.02 [-0.11, 0.18] | 0.42 |
-| motor_strength | 0.7 to 1.1 x | 0.33 [0.24, 0.45] | 0.08 [0.05, 0.14] | 0.09 [-0.06, 0.26] | 0.35 |
-| friction | 0.3 to 1 coefficient | 0.33 [0.23, 0.44] | 0.02 [0.01, 0.07] | 0.06 [-0.09, 0.22] | 0.44 |
-| frictionloss_scale | 0.5 to 2 x | 0.31 [0.21, 0.43] | 0.00 [0.00, 0.04] | 0.02 [-0.10, 0.16] | 0.38 |
-| solref_scale | 0.5 to 2 x | 0.31 [0.22, 0.42] | 0.01 [0.01, 0.05] | 0.10 [-0.04, 0.28] | 0.47 |
-| roughness | 0 to 3 cm | 0.30 [0.21, 0.42] | 0.01 [0.00, 0.05] | 0.01 [-0.10, 0.12] | 0.35 |
-| torque_limit | 0.5 to 1 x | 0.26 [0.17, 0.36] | 0.02 [0.01, 0.07] | 0.06 [-0.07, 0.19] | 0.51 |
-| mass_scale | 0.85 to 1.15 x | 0.26 [0.17, 0.36] | 0.03 [0.01, 0.07] | 0.04 [-0.08, 0.17] | 0.47 |
+| Axis | Box | Trained range | ST [95% CI] | S1, binned, post hoc [95% CI] | S1, Saltelli estimator [95% CI] | ST, survival output |
+|---|---|---|---|---|---|---|
+| bias | 0 to 3 x training | not randomised | 0.74 [0.58, 0.94] | 0.28 [0.24, 0.36] | 0.36 [0.12, 0.62] | 0.90 |
+| motor_strength | 0.7 to 1.1 x | not randomised | 0.35 [0.24, 0.49] | 0.08 [0.05, 0.14] | 0.02 [-0.10, 0.15] | 0.50 |
+| kp_scale | 0.7 to 1.3 x | not randomised | 0.34 [0.24, 0.46] | 0.04 [0.03, 0.09] | 0.06 [-0.07, 0.21] | 0.56 |
+| com_offset | -3 to 3 cm | not randomised | 0.34 [0.23, 0.47] | 0.01 [0.00, 0.05] | 0.16 [0.02, 0.33] | 0.72 |
+| obs_delay | 0 to 40 ms | not randomised | 0.33 [0.23, 0.46] | 0.04 [0.03, 0.10] | 0.15 [0.02, 0.30] | 0.56 |
+| action_delay | 0 to 40 ms | not randomised | 0.33 [0.22, 0.45] | 0.10 [0.07, 0.18] | 0.05 [-0.08, 0.22] | 0.53 |
+| noise | 0 to 3 x training | 0 to 1 | 0.32 [0.22, 0.45] | 0.04 [0.02, 0.09] | 0.04 [-0.09, 0.20] | 0.53 |
+| actuator_lag | 0 to 30 ms | not randomised | 0.31 [0.21, 0.44] | 0.01 [0.01, 0.06] | 0.02 [-0.08, 0.13] | 0.58 |
+| kd_scale | 0.5 to 2 x | not randomised | 0.30 [0.19, 0.43] | 0.00 [0.00, 0.04] | 0.06 [-0.09, 0.21] | 0.50 |
+| torque_limit | 0.5 to 1 x | not randomised | 0.28 [0.18, 0.39] | 0.03 [0.02, 0.08] | 0.04 [-0.08, 0.17] | 0.61 |
+| mass_scale | 0.85 to 1.15 x | 0.9 to 1.1 | 0.28 [0.18, 0.40] | 0.02 [0.01, 0.07] | 0.07 [-0.05, 0.22] | 0.56 |
+| friction | 0.3 to 1 coefficient | 0.4 to 1 | 0.28 [0.17, 0.39] | 0.02 [0.01, 0.07] | 0.03 [-0.08, 0.17] | 0.50 |
+| roughness | 0 to 3 cm | not randomised | 0.23 [0.15, 0.33] | 0.00 [0.00, 0.04] | -0.03 [-0.11, 0.05] | 0.48 |
+| solref_scale | 0.5 to 2 x | not randomised | 0.22 [0.13, 0.32] | 0.01 [0.01, 0.06] | 0.02 [-0.10, 0.15] | 0.45 |
+| slope | -5 to 5 deg | not randomised | 0.22 [0.14, 0.31] | 0.01 [0.01, 0.05] | 0.02 [-0.06, 0.10] | 0.42 |
+| frictionloss_scale | 0.5 to 2 x | 0.9 to 1.1 | 0.19 [0.11, 0.28] | 0.00 [0.00, 0.04] | 0.07 [-0.03, 0.20] | 0.27 |
+| armature_scale | 1 to 2 x | 1 to 1.05 | 0.18 [0.11, 0.26] | 0.02 [0.01, 0.06] | -0.04 [-0.13, 0.05] | 0.40 |
 
-**playground-g1**: 18/512 of the A and B rows survived [0.02, 0.05]; mean fraction of time upright 0.18. Chaos floor for ST: 0.11 [0.03, 0.21] (121/256 episodes changed length). One axis alone at a box edge (edges that are on the one-at-a-time grid) with a fall: action_delay = 40: 8/10; motor_strength = 0.7: 0/10; kp_scale = 0.7: 0/10; kd_scale = 2: 5/10; noise = 3: 0/10; bias = 3: 0/10.
+**playground-g1**: 18/512 of the A and B rows survived [0.02, 0.05]; mean fraction of time upright 0.18. Chaos floor for ST: 0.10 [0.03, 0.20] (121/256 episodes changed length). One axis alone at a box edge (edges that are on the one-at-a-time grid) with a fall: action_delay = 40: 8/10; motor_strength = 0.7: 0/10; kp_scale = 0.7: 0/10; kd_scale = 2: 5/10; noise = 3: 0/10; bias = 3: 0/10.
 
-| Axis | Box | ST [95% CI] | S1, binned, post hoc [95% CI] | S1, Saltelli estimator [95% CI] | ST, survival output |
-|---|---|---|---|---|---|
-| actuator_lag | 0 to 30 ms | 0.57 [0.35, 0.88] | 0.02 [0.01, 0.07] | 0.12 [-0.08, 0.41] | 0.75 |
-| slope | -5 to 5 deg | 0.57 [0.36, 0.85] | 0.01 [0.00, 0.04] | -0.06 [-0.20, 0.08] | 0.63 |
-| bias | 0 to 3 x training | 0.57 [0.36, 0.83] | 0.14 [0.11, 0.20] | 0.09 [-0.11, 0.37] | 0.63 |
-| motor_strength | 0.7 to 1.1 x | 0.53 [0.35, 0.75] | 0.04 [0.02, 0.09] | -0.03 [-0.18, 0.17] | 0.63 |
-| obs_delay | 0 to 40 ms | 0.52 [0.34, 0.74] | 0.05 [0.03, 0.12] | -0.07 [-0.22, 0.11] | 0.58 |
-| kp_scale | 0.7 to 1.3 x | 0.49 [0.32, 0.73] | 0.03 [0.02, 0.07] | -0.09 [-0.22, 0.04] | 0.69 |
-| action_delay | 0 to 40 ms | 0.48 [0.30, 0.70] | 0.09 [0.05, 0.17] | -0.05 [-0.20, 0.09] | 0.52 |
-| armature_scale | 1 to 2 x | 0.48 [0.30, 0.72] | 0.01 [0.01, 0.05] | -0.04 [-0.17, 0.10] | 0.58 |
-| roughness | 0 to 3 cm | 0.47 [0.30, 0.71] | 0.01 [0.01, 0.05] | -0.09 [-0.22, 0.05] | 0.46 |
-| friction | 0.3 to 1 coefficient | 0.46 [0.30, 0.67] | 0.02 [0.02, 0.06] | 0.06 [-0.10, 0.24] | 0.46 |
-| noise | 0 to 3 x training | 0.44 [0.27, 0.65] | 0.02 [0.01, 0.07] | -0.06 [-0.19, 0.08] | 0.63 |
-| frictionloss_scale | 0.5 to 2 x | 0.43 [0.27, 0.65] | 0.01 [0.00, 0.04] | -0.07 [-0.21, 0.06] | 0.52 |
-| kd_scale | 0.5 to 2 x | 0.43 [0.28, 0.64] | 0.02 [0.01, 0.05] | -0.04 [-0.17, 0.10] | 0.52 |
-| solref_scale | 0.5 to 2 x | 0.43 [0.26, 0.62] | 0.00 [0.00, 0.04] | -0.05 [-0.19, 0.09] | 0.58 |
-| com_offset | -3 to 3 cm | 0.41 [0.25, 0.63] | 0.01 [0.01, 0.06] | 0.11 [-0.08, 0.34] | 0.35 |
-| torque_limit | 0.5 to 1 x | 0.12 [0.04, 0.24] | 0.00 [0.00, 0.04] | 0.01 [-0.02, 0.05] | 0.17 |
-| mass_scale | 0.85 to 1.15 x | 0.07 [0.04, 0.12] | 0.01 [0.01, 0.05] | -0.04 [-0.10, 0.01] | 0.17 |
+| Axis | Box | Trained range | ST [95% CI] | S1, binned, post hoc [95% CI] | S1, Saltelli estimator [95% CI] | ST, survival output |
+|---|---|---|---|---|---|---|
+| bias | 0 to 3 x training | not randomised | 0.54 [0.33, 0.83] | 0.14 [0.10, 0.21] | 0.09 [-0.05, 0.28] | 0.63 |
+| action_delay | 0 to 40 ms | not randomised | 0.31 [0.17, 0.48] | 0.11 [0.05, 0.21] | 0.02 [-0.07, 0.16] | 0.52 |
+| kp_scale | 0.7 to 1.3 x | not randomised | 0.28 [0.15, 0.49] | 0.04 [0.03, 0.09] | 0.02 [-0.10, 0.14] | 0.35 |
+| obs_delay | 0 to 40 ms | not randomised | 0.21 [0.11, 0.34] | 0.05 [0.03, 0.12] | -0.03 [-0.20, 0.17] | 0.40 |
+| actuator_lag | 0 to 30 ms | not randomised | 0.21 [0.11, 0.35] | 0.03 [0.02, 0.09] | 0.01 [-0.09, 0.11] | 0.23 |
+| motor_strength | 0.7 to 1.1 x | not randomised | 0.15 [0.06, 0.29] | 0.03 [0.02, 0.09] | -0.05 [-0.17, 0.06] | 0.29 |
+| slope | -5 to 5 deg | not randomised | 0.15 [0.05, 0.27] | 0.00 [0.00, 0.04] | -0.05 [-0.16, 0.02] | 0.23 |
+| friction | 0.3 to 1 coefficient | 0.4 to 1 | 0.14 [0.05, 0.27] | 0.02 [0.01, 0.07] | 0.04 [-0.04, 0.15] | 0.17 |
+| noise | 0 to 3 x training | 0 to 1 | 0.13 [0.08, 0.22] | 0.03 [0.02, 0.09] | 0.01 [-0.05, 0.08] | 0.35 |
+| torque_limit | 0.5 to 1 x | not randomised | 0.11 [0.03, 0.23] | 0.01 [0.01, 0.05] | 0.02 [-0.02, 0.07] | 0.17 |
+| com_offset | -3 to 3 cm | not randomised | 0.11 [0.04, 0.21] | 0.02 [0.01, 0.07] | -0.02 [-0.12, 0.06] | 0.29 |
+| kd_scale | 0.5 to 2 x | not randomised | 0.10 [0.05, 0.17] | 0.02 [0.02, 0.07] | -0.01 [-0.05, 0.04] | 0.23 |
+| frictionloss_scale | 0.5 to 2 x | 0.5 to 2 | 0.10 [0.04, 0.18] | 0.01 [0.01, 0.06] | -0.01 [-0.05, 0.04] | 0.29 |
+| mass_scale | 0.85 to 1.15 x | 0.9 to 1.1 | 0.07 [0.04, 0.12] | 0.04 [0.02, 0.09] | -0.02 [-0.08, 0.04] | 0.17 |
+| armature_scale | 1 to 2 x | 1 to 1.05 | 0.07 [0.02, 0.13] | 0.03 [0.02, 0.09] | -0.04 [-0.08, 0.00] | 0.23 |
+| solref_scale | 0.5 to 2 x | not randomised | 0.07 [0.02, 0.13] | 0.01 [0.01, 0.06] | 0.02 [-0.02, 0.07] | 0.23 |
+| roughness | 0 to 3 cm | not randomised | 0.03 [0.01, 0.08] | 0.02 [0.01, 0.07] | 0.00 [-0.02, 0.03] | 0.06 |
 
-**playground-t1**: 39/512 of the A and B rows survived [0.06, 0.10]; mean fraction of time upright 0.23. Chaos floor for ST: 0.02 [0.00, 0.05] (78/256 episodes changed length). One axis alone at a box edge (edges that are on the one-at-a-time grid) with a fall: motor_strength = 0.7: 5/10; kp_scale = 0.7: 0/10; noise = 3: 9/10; bias = 3: 0/10; slope = 5: 7/10.
+**playground-t1**: 32/512 of the A and B rows survived [0.04, 0.09]; mean fraction of time upright 0.22. Chaos floor for ST: 0.02 [0.01, 0.06] (78/256 episodes changed length). One axis alone at a box edge (edges that are on the one-at-a-time grid) with a fall: motor_strength = 0.7: 5/10; kp_scale = 0.7: 0/10; noise = 3: 9/10; bias = 3: 0/10; slope = 5: 7/10.
 
-| Axis | Box | ST [95% CI] | S1, binned, post hoc [95% CI] | S1, Saltelli estimator [95% CI] | ST, survival output |
-|---|---|---|---|---|---|
-| bias | 0 to 3 x training | 0.57 [0.39, 0.79] | 0.22 [0.18, 0.29] | 0.07 [-0.10, 0.28] | 0.58 |
-| kp_scale | 0.7 to 1.3 x | 0.45 [0.31, 0.64] | 0.06 [0.03, 0.10] | 0.06 [-0.11, 0.26] | 0.53 |
-| kd_scale | 0.5 to 2 x | 0.39 [0.27, 0.55] | 0.03 [0.02, 0.07] | -0.06 [-0.24, 0.14] | 0.53 |
-| obs_delay | 0 to 40 ms | 0.37 [0.25, 0.53] | 0.04 [0.02, 0.09] | -0.10 [-0.27, 0.06] | 0.50 |
-| action_delay | 0 to 40 ms | 0.36 [0.24, 0.51] | 0.09 [0.05, 0.17] | 0.02 [-0.12, 0.17] | 0.50 |
-| slope | -5 to 5 deg | 0.35 [0.23, 0.53] | 0.01 [0.00, 0.04] | -0.04 [-0.17, 0.10] | 0.44 |
-| roughness | 0 to 3 cm | 0.34 [0.23, 0.47] | 0.01 [0.00, 0.05] | -0.06 [-0.22, 0.13] | 0.36 |
-| motor_strength | 0.7 to 1.1 x | 0.33 [0.22, 0.47] | 0.06 [0.04, 0.12] | -0.13 [-0.31, 0.04] | 0.33 |
-| solref_scale | 0.5 to 2 x | 0.32 [0.21, 0.46] | 0.01 [0.01, 0.05] | -0.14 [-0.29, 0.01] | 0.44 |
-| frictionloss_scale | 0.5 to 2 x | 0.31 [0.20, 0.43] | 0.00 [0.00, 0.04] | -0.14 [-0.29, 0.00] | 0.39 |
-| com_offset | -3 to 3 cm | 0.28 [0.18, 0.41] | 0.01 [0.00, 0.04] | 0.04 [-0.10, 0.22] | 0.36 |
-| actuator_lag | 0 to 30 ms | 0.27 [0.17, 0.40] | 0.01 [0.01, 0.05] | 0.03 [-0.13, 0.20] | 0.31 |
-| noise | 0 to 3 x training | 0.25 [0.15, 0.40] | 0.03 [0.02, 0.07] | -0.04 [-0.17, 0.07] | 0.33 |
-| armature_scale | 1 to 2 x | 0.25 [0.15, 0.39] | 0.01 [0.01, 0.04] | -0.02 [-0.13, 0.09] | 0.31 |
-| torque_limit | 0.5 to 1 x | 0.25 [0.13, 0.38] | 0.02 [0.02, 0.06] | -0.02 [-0.12, 0.07] | 0.36 |
-| friction | 0.3 to 1 coefficient | 0.23 [0.14, 0.36] | 0.03 [0.02, 0.07] | 0.04 [-0.08, 0.20] | 0.28 |
-| mass_scale | 0.85 to 1.15 x | 0.15 [0.08, 0.26] | 0.02 [0.01, 0.06] | -0.03 [-0.13, 0.05] | 0.33 |
+| Axis | Box | Trained range | ST [95% CI] | S1, binned, post hoc [95% CI] | S1, Saltelli estimator [95% CI] | ST, survival output |
+|---|---|---|---|---|---|---|
+| bias | 0 to 3 x training | not randomised | 0.66 [0.46, 0.92] | 0.22 [0.17, 0.30] | 0.15 [-0.07, 0.42] | 0.70 |
+| kp_scale | 0.7 to 1.3 x | 0.9 to 1.1 | 0.32 [0.20, 0.46] | 0.06 [0.04, 0.11] | 0.00 [-0.16, 0.19] | 0.57 |
+| torque_limit | 0.5 to 1 x | not randomised | 0.29 [0.16, 0.45] | 0.03 [0.02, 0.09] | -0.03 [-0.15, 0.07] | 0.43 |
+| action_delay | 0 to 40 ms | not randomised | 0.24 [0.14, 0.37] | 0.10 [0.05, 0.19] | -0.01 [-0.11, 0.07] | 0.33 |
+| motor_strength | 0.7 to 1.1 x | not randomised | 0.24 [0.13, 0.37] | 0.07 [0.05, 0.13] | -0.05 [-0.14, 0.04] | 0.50 |
+| com_offset | -3 to 3 cm | not randomised | 0.22 [0.13, 0.36] | 0.01 [0.01, 0.06] | 0.00 [-0.08, 0.09] | 0.37 |
+| obs_delay | 0 to 40 ms | not randomised | 0.22 [0.12, 0.36] | 0.04 [0.02, 0.09] | -0.11 [-0.26, 0.03] | 0.30 |
+| kd_scale | 0.5 to 2 x | not randomised | 0.18 [0.09, 0.31] | 0.04 [0.02, 0.09] | -0.00 [-0.05, 0.06] | 0.40 |
+| mass_scale | 0.85 to 1.15 x | 0.98 to 1.02 | 0.18 [0.09, 0.31] | 0.04 [0.02, 0.09] | -0.02 [-0.10, 0.05] | 0.40 |
+| slope | -5 to 5 deg | not randomised | 0.16 [0.08, 0.25] | 0.02 [0.01, 0.06] | -0.05 [-0.11, 0.01] | 0.27 |
+| noise | 0 to 3 x training | 0 to 1 | 0.12 [0.05, 0.22] | 0.03 [0.02, 0.09] | 0.02 [-0.06, 0.09] | 0.17 |
+| solref_scale | 0.5 to 2 x | not randomised | 0.09 [0.04, 0.16] | 0.01 [0.01, 0.06] | -0.02 [-0.07, 0.02] | 0.20 |
+| friction | 0.3 to 1 coefficient | 0.2 to 0.6 | 0.08 [0.03, 0.15] | 0.02 [0.01, 0.07] | -0.03 [-0.11, 0.04] | 0.20 |
+| actuator_lag | 0 to 30 ms | not randomised | 0.06 [0.03, 0.12] | 0.01 [0.01, 0.05] | -0.00 [-0.07, 0.06] | 0.03 |
+| roughness | 0 to 3 cm | not randomised | 0.05 [0.01, 0.11] | 0.00 [0.00, 0.04] | -0.00 [-0.03, 0.02] | 0.17 |
+| armature_scale | 1 to 2 x | 1 to 1.05 | 0.04 [0.01, 0.08] | 0.01 [0.01, 0.06] | -0.07 [-0.19, 0.01] | 0.10 |
+| frictionloss_scale | 0.5 to 2 x | 0.9 to 1.1 | 0.04 [0.01, 0.07] | 0.00 [0.01, 0.05] | -0.05 [-0.11, -0.01] | 0.10 |
 
 ## 4. Interactions
 
