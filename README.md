@@ -79,10 +79,10 @@ The task is the v0.1 tracking walk (0.5 m/s forward, 10 s, seeds 0 to 9, same fa
 | Action delay, ms (0); control period 20 ms | none | 63 | 55 | 44 | 58 |
 | Observation delay, ms (0) | none | 60 | 62 | 43 | 58 |
 | Actuator lag time constant, ms (0) | none | 89 | 93 | 61 | 111 |
-| Motor strength, x (1) | none | 0.80 | 0.66 | 0.81 | 0.70 |
+| Motor strength, x (1) | none | 0.80 | 0.65 | 0.81 | 0.70 |
 | Torque limit, x (1) | none | 0.30 | 0.44 | 0.28 | 0.45 |
 | Position gain, x (1), low / high | T1: 0.9 to 1.1; others none | 0.82 / 3.0 | 0.64 / none (3) | 0.82 / 2.9 | 0.71 / none (3) |
-| Velocity gain, x (1), high | none (T1 ankles only, not mapped) | 2.4 | 4.1 | 2.1 | 2.5 |
+| Velocity gain, x (1), high | none (T1 ankles only, not mapped) | 2.4 | 4.1 | 2.0 | 2.5 |
 | Sensor noise, x training amplitude (0) | 1x, all four | 3.2 | 4.2 | 2.2 | 3.5 |
 | Sensor bias, x training amplitude (0) | none | 1.6 | 2.0 | 1.1 | 1.2 |
 | Friction coefficient (0.6), low | Berkeley, G1: 0.4 to 1.0; T1: 0.2 to 0.6; Apollo none | 0.29 | 0.11 | 0.23 | none (0.05) |
@@ -129,7 +129,7 @@ friction 0.3                                         walked 4.15 m
 60 ms action delay                                   fell at 0.7 s
 ```
 
-An empty dict reproduces a v0.1 episode bit for bit; a test checks this against the committed v0.1 result files. Compute: 10 seeds; 222 to 228 one-at-a-time values per robot; a Saltelli design with N = 256 base rows over 17 axes (4864 episodes per robot); 3 pair maps of 7 x 7 values; 200 trained-box points; about 10,600 episodes per robot and 42,300 in all. That took about 55 minutes of wall time on 4 to 6 processes (about 113 CPU-minutes, which includes rerunning the joint stages after a seed-assignment bug was found in review) on a laptop that other jobs were loading heavily at the time; a single episode takes 0.06 to 0.11 s on an idle machine.
+An empty dict reproduces a v0.1 episode bit for bit; a test checks this against the committed v0.1 result files. Compute: 10 seeds; 222 to 228 one-at-a-time values per robot; a Saltelli design with N = 256 base rows over 17 axes (4864 episodes per robot); 3 pair maps of 7 x 7 values; 200 trained-box points (10 for Apollo, which has no randomised axis); about 10,600 episodes per robot and 42,300 in all. That took about 55 minutes of wall time on 4 to 6 processes (about 113 CPU-minutes, which includes rerunning the joint stages after a seed-assignment bug was found in review) on a laptop that other jobs were loading heavily at the time; a single episode takes 0.06 to 0.11 s on an idle machine.
 
 Caveats that matter most: one command (0.5 m/s forward) and one 10 s episode length; the joint box is my own guess and the Sobol indices describe that box only, in which most points fall; the pre-registered first-order estimator is too noisy to use at this sample size and is reported as such, while the binned first-order indices and the "chaos floor" in the atlas were added after seeing the first results, are labelled post hoc and carry no headline on their own; with ten seeds a single cell is weak evidence. The models and formulas are derived in [docs/DERIVATIONS.md](https://github.com/rkparikh77/humanoid-zoo/blob/main/docs/DERIVATIONS.md).
 

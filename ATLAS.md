@@ -156,7 +156,7 @@ The boundary is where survival first drops below 50% moving away from the nomina
 
 ### Delay in control steps
 
-A delay of a whole number of control steps is a pure shift of the sequence and needs no model. Between whole steps the delayed signal is a straight-line blend of the two neighbouring samples (first-order hold); a real loop that holds each target for a period would instead switch part-way through it, so a boundary that falls between two whole steps is a result of that blend. Under action delay the policy's own memory of its last action is what it output, undelayed, as on a robot whose policy computer remembers what it sent.
+A delay of a whole number of control steps is a pure shift of the sequence and needs no model. Between whole steps the delayed signal is a straight-line blend of the two neighbouring samples (first-order hold); a real loop that holds each target for a period would instead switch part-way through it, so a boundary that falls between two whole steps is a result of that blend. Under action delay the policy's own memory of its last action is what it output, undelayed, as on a robot whose policy computer remembers what it sent. No delay was randomised in training on any of the four robots, so every row here is outside the trained range.
 
 | Controller | Control period | Axis | Survived at 1 / 2 / 3 / 4 control steps | 50% bracket, ms | 50% bracket, control steps |
 |---|---|---|---|---|---|
@@ -171,7 +171,7 @@ A delay of a whole number of control steps is a pure shift of the sequence and n
 
 ### Sensor noise and bias in physical units
 
-Noise and bias are measured in multiples of the upstream training noise amplitude, which is a different physical size on each channel (first column below; a multiple of 1.5 rad/s of joint velocity is a large number). Any comparison of these two axes with other axes, or of one channel with another, is therefore relative to those reference sizes and would change with them. The all-channel bias axis offsets every entry of every channel at once, each with a random sign.
+Noise and bias are measured in multiples of the upstream training noise amplitude, which is a different physical size on each channel (first column below; a multiple of 1.5 rad/s of joint velocity is a large number). Any comparison of these two axes with other axes, or of one channel with another, is therefore relative to those reference sizes and would change with them. The all-channel bias axis offsets every entry of every channel at once, each with a random sign. Training used zero-mean noise at 1x on all four robots and no bias, so every bias value is outside the trained range.
 
 What a bias means: an offset on the gravity channel tells the policy that the robot is tilted, and one on base velocity that it is moving. Leaning or speeding up is then the correct response to a wrong reading, so these boundaries measure how far the reading can be wrong before that response ends in a fall, not a flaw in the controller.
 

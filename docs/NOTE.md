@@ -84,7 +84,7 @@ failures are rare held, with that much evidence behind it.
 | Action delay | no | 63 / 55 / 44 / 58 ms |
 | Observation delay | no | 60 / 62 / 43 / 58 ms |
 | Actuator lag time constant | no | 89 / 93 / 61 / 111 ms |
-| Motor strength (kp, kd and limit together) | no | x0.80 / 0.66 / 0.81 / 0.70 |
+| Motor strength (kp, kd and limit together) | no | x0.80 / 0.65 / 0.81 / 0.70 |
 | Torque limit alone | no | x0.30 / 0.44 / 0.28 / 0.45 |
 | Position gain, low side | T1 only | x0.82 / 0.64 / 0.82 / 0.71 |
 | Sensor noise, all channels | 1x | 3.2 / 4.2 / 2.2 / 3.5 x training |
