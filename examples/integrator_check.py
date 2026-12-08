@@ -11,6 +11,11 @@ for name in sorted(n for n in REGISTRY if n.startswith("playground-")):
     ctrl = controller_class(name)()
     rig = GapRig(ctrl)
     print(name)
+    m = rig.model
+    dofs = m.jnt_dofadr[m.actuator_trnid[:, 0]]
+    stiff = (-m.actuator_biasprm[:, 2] / m.dof_armature[dofs]).max()  # actuator kv over rotor inertia, 1/s
+    print(f"  largest actuator kv x timestep / armature at the released {m.opt.timestep * 1000:g} ms: {stiff * m.opt.timestep:.1f}"
+          "  (explicit Euler on a bare damped rotor is unstable above 2)")
     for i, label in enumerate(INTEGRATORS):
         cells = []
         for ms in AXES["timestep"].values:

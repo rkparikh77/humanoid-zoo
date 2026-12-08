@@ -1,6 +1,6 @@
 # humanoid-zoo: one interface and one robustness scorecard for released humanoid controllers, in CPU MuJoCo
 
-humanoid-zoo loads locomotion policies that other groups have released for humanoid robots, runs each one in plain CPU MuJoCo through the same small interface, and scores them all on the same seeded tests: velocity tracking, push recovery, survival, energy and mild model mismatch. It runs on a laptop with no GPU. Everything here is simulation only.
+humanoid-zoo loads locomotion policies that other groups have released for humanoid robots, runs each one in plain CPU MuJoCo through the same small interface, and scores them all on the same seeded tests: velocity tracking, push recovery, survival, energy and mild model mismatch. Version 0.2 adds a reality-gap atlas that maps which unmodelled effects (delay, actuator and sensor error, terrain, body parameters, simulator settings) break each policy first. It runs on a laptop with no GPU. Everything here is simulation only.
 
 **The policies and robot models are not mine.** The four controllers in this release are the joystick policies trained and published by the [MuJoCo Playground](https://github.com/google-deepmind/mujoco_playground) authors (Zakka, Tabanpour, Liao, Haiderbhai, Holt, Luo, Allshire, Frey, Sreenath, Kahrs, Sferrazza, Tassa and Abbeel, "MuJoCo Playground", [arXiv:2502.08844](https://arxiv.org/abs/2502.08844), 2025). They run on robot models from [MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie), which were made from the descriptions published by Unitree Robotics, Booster Robotics, Apptronik and the Hybrid Robotics lab at UC Berkeley. The policy files are used exactly as released, unmodified. This project adds the common interface, the test protocol and the scorecard. No policy or model file is stored in this repository: they are downloaded from the official repos at pinned commits the first time you use a controller. See [Provenance and licences](#provenance-and-licences).
 
@@ -65,6 +65,80 @@ What the numbers say, and no more than that:
 | playground-t1 | 3 / 0 / 0 / 0 | 9 / 9 / 3 / 0 | 9 / 9 / 0 / 0 |
 
 The same impulse through the centre of mass is survived about as often as the training kick, so it is the tipping from the off-centre force that makes the torso push hard. A low push score is therefore not a defect in the released policy. Training with kicks up to some size also does not promise survival at that size: a fall simply ends the training episode.
+
+## Reality-gap atlas (new in 0.2)
+
+Which unmodelled effects break a released policy first, and how do they interact? Version 0.2 perturbs the simulation along 19 axes (action and observation delay, actuator strength, torque limit, lag and gain error, sensor noise and bias, friction, slope, roughness, contact softness, mass, centre of mass, armature, joint friction, timestep and integrator), each with physical units, a documented model and a known-answer test, and finds where each policy stops walking. The range each policy was trained on, read from the upstream config, is marked on every plot and table.
+
+**This is a simulation proxy for the gap between a training simulator and a robot. It is not a hardware result**, and a boundary here says nothing certain about any real robot. The policies are MuJoCo Playground's, unmodified, and the fair-comparison rules below still apply: one profile per robot, not a ranking.
+
+The task is the v0.1 tracking walk (0.5 m/s forward, 10 s, seeds 0 to 9, same fall rule). The table gives the value at which survival drops below 50% with one axis changed at a time (midpoint of the bisection bracket; "none" means 5/10 or more survived to the end of the tested grid, given in brackets). Intervals, all 27 axes and the plots are in [ATLAS.md](https://github.com/rkparikh77/humanoid-zoo/blob/main/ATLAS.md).
+
+| Axis (nominal) | playground-apollo | playground-berkeley | playground-g1 | playground-t1 |
+|---|---|---|---|---|
+| Action delay, ms (0) | 63 | 55 | 44 | 58 |
+| Observation delay, ms (0) | 60 | 62 | 43 | 58 |
+| Actuator lag time constant, ms (0) | 89 | 93 | 61 | 111 |
+| Motor strength, x (1) | 0.80 | 0.66 | 0.81 | 0.70 |
+| Torque limit, x (1) | 0.30 | 0.44 | 0.28 | 0.45 |
+| Position gain, x (1), low / high | 0.82 / 3.0 | 0.64 / none (3) | 0.82 / 2.9 | 0.71 / none (3) |
+| Velocity gain, x (1), high | 2.4 | 4.1 | 2.1 | 2.5 |
+| Sensor noise, x training amplitude (0) | 3.2 | 4.2 | 2.2 | 3.5 |
+| Sensor bias, x training amplitude (0) | 1.6 | 2.0 | 1.1 | 1.2 |
+| Friction coefficient (0.6), low | 0.29 | 0.11 | 0.23 | none (0.05) |
+| Slope, degrees (0), downhill / uphill | -17 / none (20) | -13 / 19 | -18 / 8.8 | -19 / 5.4 |
+| Roughness, cm peak to peak (0) | 5.9 | 6.8 | 6.3 | 7.8 |
+| Mass, x (1), high | 1.29 | 1.52 | 1.25 | 1.44 |
+
+![Survival of the Berkeley Humanoid policy as each axis moves away from nominal, with the trained range shaded](https://raw.githubusercontent.com/rkparikh77/humanoid-zoo/main/atlas/oat_survival_playground-berkeley.png)
+
+What the atlas found (details and intervals in [ATLAS.md](https://github.com/rkparikh77/humanoid-zoo/blob/main/ATLAS.md) and the 3-page [technical note](https://github.com/rkparikh77/humanoid-zoo/blob/main/docs/NOTE.md)):
+
+- **Inside the trained ranges nothing broke.** No one-at-a-time value inside an upstream randomisation range caused a fall, and 200 of 200 points drawn from each robot's whole trained box survived (95% Wilson interval 0.98 to 1.00).
+- **Timing breaks all four at about the same place.** Each policy stops walking at 44 to 63 ms of action delay and 43 to 62 ms of observation delay, two to three control steps. None of that was in training.
+- **A constant sensor bias is worse than noise of the same size.** The policies tolerate 2.2 to 4.2 times the training noise amplitude as zero-mean noise, but only 1.1 to 2.0 times as a constant offset. Bias has the largest first-order sensitivity index on all four robots.
+- **Effects compound.** When all 17 continuous axes vary together inside a box that I fixed in advance as "plausible model error", only 18 to 50 of 512 points survive per robot (4% to 10%), although most box edges are survivable one at a time. The 2-D survival maps show diagonal 50% contours, for example bias against position gain.
+- **Simulator numerics matter for one robot.** Berkeley, G1 and T1 walk under all four MuJoCo integrators at their released timestep and below. Apollo falls under Euler and RK4 at its released 5 ms; a check with no policy in the loop shows the model itself diverges there, so this is mostly the simulator.
+- **Several of my predictions were wrong**, and are reported as such in [PREDICTIONS.md](https://github.com/rkparikh77/humanoid-zoo/blob/main/PREDICTIONS.md), which was committed before the runs: action delay is not among the three most important axes by total-order index, the slope and roughness boundaries are wider than I guessed, and Apollo tolerates 60 ms of delay.
+
+```bash
+humanoid-zoo gap axes                       # the axes, their units, grids and models
+humanoid-zoo gap run playground-berkeley    # writes gap_results/playground-berkeley.json (about 10,600 episodes)
+humanoid-zoo gap atlas                      # reads gap_results/*.json, writes ATLAS.md and atlas/*.png
+```
+
+From Python a perturbation is a dict, and perturbations compose ([examples/gap_quickstart.py](https://github.com/rkparikh77/humanoid-zoo/blob/main/examples/gap_quickstart.py)):
+
+```python
+from humanoid_zoo import GapRig
+from humanoid_zoo.adapters import controller_class
+
+rig = GapRig(controller_class("playground-berkeley")())
+ep = rig.set_gap({"action_delay": 20, "friction": 0.3, "noise": 1}).run(duration=10.0, command=(0.5, 0.0, 0.0), seed=0)
+```
+
+Output of the example on this machine:
+
+```text
+nominal                                              walked 4.33 m
+20 ms action delay                                   walked 4.96 m
+friction 0.3                                         walked 4.15 m
+20 ms delay + friction 0.3 + training-level noise    walked 4.69 m
+60 ms action delay                                   fell at 0.7 s
+```
+
+An empty dict reproduces a v0.1 episode bit for bit; a test checks this against the committed v0.1 result files. Compute: 10 seeds; 222 to 228 one-at-a-time values per robot; a Saltelli design with N = 256 base rows over 17 axes (4864 episodes per robot); 3 pair maps of 7 x 7 values; 200 trained-box points; about 10,600 episodes per robot and 42,300 in all. That took about 50 minutes of wall time on 4 processes (86 CPU-minutes for the main runs) on a laptop that other jobs were loading heavily at the time; a single episode takes 0.06 to 0.11 s on an idle machine.
+
+Caveats that matter most: one command (0.5 m/s forward) and one 10 s episode length; the joint box is my own guess and the Sobol indices describe that box only, in which most points fall; the first-order indices and the "chaos floor" in the atlas were added after seeing the first results and are labelled post hoc; with ten seeds a single cell is weak evidence. The models and formulas are derived in [docs/DERIVATIONS.md](https://github.com/rkparikh77/humanoid-zoo/blob/main/docs/DERIVATIONS.md).
+
+### Related work
+
+- [MuJoCo Playground](https://github.com/google-deepmind/mujoco_playground) trains these policies with domain randomisation and sensor noise; the atlas reads its ranges from that code and asks what lies outside them.
+- [Real-World RL suite](https://github.com/google-research/realworldrl_suite) (Dulac-Arnold et al.) adds delays, noise and perturbations to dm_control tasks for training and benchmarking RL algorithms. It does not target released humanoid policies or report failure boundaries.
+- [Robust Gymnasium](https://github.com/SAIL-Research-Lab/Robust-Gymnasium) is a benchmark of robust-RL tasks with perturbed observations, actions and dynamics, again aimed at training algorithms.
+- [SALib](https://github.com/SALib/SALib) is the standard Python library for Sobol and Morris analysis. The estimators here are a small numpy implementation of the same Saltelli and Jansen formulas, tested on the Ishigami function, to keep the dependency list short; use SALib for anything beyond this.
+
+I did not find an existing tool that maps failure boundaries of these released humanoid checkpoints against their own training ranges. The search was short (GitHub and PyPI, about 15 minutes), so I may have missed one.
 
 ## What it looks like
 
@@ -191,7 +265,8 @@ If you use the policies or models, cite and credit their authors, not this proje
 ## Limitations
 
 - Simulation only. These results say nothing about how any of these controllers or robots behave on hardware.
-- Flat ground only.
+- The scorecard is on flat ground only. The atlas adds slopes and a random heightfield, with one fixed terrain pattern and a fall rule whose height check is at most the roughness height more lenient.
+- The atlas is a simulation proxy for model error. Its perturbation models are simple on purpose (one time constant for all joints, a constant delay, uniform noise, one global mass scale), and real hardware differs from a simulator in ways none of these axes capture.
 - These specific released checkpoints, at the pinned commits, in MuJoCo 4.1.0. A different checkpoint, MuJoCo version or contact setting can change the numbers.
 - The policies were trained in MJX / MuJoCo Warp and are run here in C MuJoCo, as their authors' own sim2sim scripts do. Some sim-to-sim gap is already in every number.
 - Each adapter is checked against the upstream play script by a test: same compiled model, and identical observations and joint targets on every state the upstream script visits in 4 s. That shows the adapters do what the authors' sim2sim scripts do. It does not show that those scripts reproduce the training setup exactly. I did not run the training environments (they need JAX).
@@ -206,15 +281,16 @@ If you use the policies or models, cite and credit their authors, not this proje
 - Controllers from other sources: unitree_rl_gym G1/H1 (TorchScript, needs torch), ASAP, AMO and others.
 - Model-predictive control baselines (for example MuJoCo MPC) under the same pushes.
 - Motion-tracking policies and tracking-error metrics.
-- Rough terrain, slopes and stairs.
+- Stairs and structured terrain; the atlas has slopes and random roughness only.
+- The global sensitivity analysis in a smaller joint box (`humanoid-zoo gap run <controller> --stages sobol --box-scale 0.5`), where more points survive.
 - Training, GPU simulators, hardware.
 
 ## Tests
 
 ```bash
 pip install -e ".[test,video]"
-pytest            # 21 harness tests on a built-in 2 kg puck and a falling pole: exact impulse, known velocity, energy, fall rule, determinism, intervals and their coverage, commands inside the trained ranges
-pytest -m slow    # 20 tests; downloads the four real controllers; each must walk 10 s, stand 10 s, reach the push window without falling, match its upstream play script exactly, and observe the velocity the harness measures
+pytest            # 60 tests. 39 for the atlas: every perturbation against a known answer (a delay of k steps shifts the action sequence by k, lag step response, noise amplitude, friction stopping distance, slope by ray cast, Ishigami indices), and 21 harness tests on a built-in 2 kg puck and a falling pole: exact impulse, known velocity, energy, fall rule, determinism, intervals and their coverage, commands inside the trained ranges
+pytest -m slow    # 36 tests; 16 for the atlas on the real robots (an empty perturbation reproduces the committed v0.1 results bit for bit; every axis really changes the episode; friction, contact softness and slope reach the foot contacts); the other 20 download the four real controllers; each must walk 10 s, stand 10 s, reach the push window without falling, match its upstream play script exactly, and observe the velocity the harness measures
 ```
 
 ## Licence
