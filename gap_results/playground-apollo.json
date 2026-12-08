@@ -20754,10 +20754,10 @@
     1.0
    ]
   },
-  "survived": 200,
-  "trials": 200,
+  "survived": 10,
+  "trials": 10,
   "wilson": [
-   0.9811539940816791,
+   0.7224598312333834,
    1.0
   ],
   "failures": []
@@ -20765,6 +20765,7 @@
  "compute_s": {
   "oat+numerics+sobol+pairs+trained": 391.1,
   "floor": 31.9,
-  "sobol+floor+pairs": 101.9
+  "sobol+floor+pairs": 101.9,
+  "trained": 1.2
  }
 }

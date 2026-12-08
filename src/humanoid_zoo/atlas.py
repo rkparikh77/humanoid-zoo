@@ -11,9 +11,10 @@ from pathlib import Path
 import numpy as np
 
 from .adapters import controller_class
-from .gap import AXES, INTEGRATORS, GapRig, trained_ranges
+from .gap import AXES, CHANNELS, INTEGRATORS, TRAINED, GapRig, trained_ranges
 from .protocol import TRACK_COMMANDS, TRACK_DURATION, windowed
 from .scorecard import COLOURS
+from .sim import MAX_TILT_DEG, MIN_HEIGHT_RATIO
 from .sensitivity import bin_ids, binned_first_order, crossing, crossing_interval, saltelli_design, sobol_indices
 from .stats import bootstrap_mean, wilson
 
@@ -157,17 +158,23 @@ def run(name: str, stages=STAGES, seeds: int = 10, n: int = 256, procs: int = 4,
                     rate[j, i] = np.mean(r["survived"])
                 res["pairs"].append({"x": x, "y": y, "x_values": xs, "y_values": ys, "survival": rate.tolist()})
         if "trained" in stages:
-            box = {k: v for k, v in ranges.items() if AXES[k].box and k != "noise"}
-            u = np.random.default_rng(1).uniform(size=(TRAINED_POINTS, len(box)))
-            gaps = [{"noise": 1.0, **{k: lo + x * (hi - lo) for x, (k, (lo, hi)) in zip(row, box.items())}} for row in u]
-            rs = ev(gaps, row_seeds(TRAINED_POINTS, TRAINED_POINTS, seeds))
+            box, gaps = trained_gaps(ranges, seeds)
+            rs = ev(gaps, row_seeds(len(gaps), len(gaps), seeds))
             k = sum(r["survived"][0] for r in rs)
-            res["trained_box"] = {"axes": {"noise": (1.0, 1.0), **box}, "survived": k, "trials": TRAINED_POINTS,
-                                  "wilson": wilson(k, TRAINED_POINTS), "failures": [g for g, r in zip(gaps, rs) if not r["survived"][0]]}
+            res["trained_box"] = {"axes": {"noise": (1.0, 1.0), **box}, "survived": k, "trials": len(gaps),
+                                  "wilson": wilson(k, len(gaps)), "failures": [g for g, r in zip(gaps, rs) if not r["survived"][0]]}
         res.setdefault("compute_s", {})["+".join(stages) + ("" if box_scale == 1 else f" x{box_scale:g}")] = round(time.time() - start, 1)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(res, indent=1))
     return path
+
+
+def trained_gaps(ranges: dict, seeds: int) -> tuple[dict, list[dict]]:
+    """The randomised axes of a trained box and the points drawn from it (point i runs on seed i mod seeds).
+    A robot with no randomised axis gets one point per seed: more would only repeat the same episodes."""
+    box = {k: v for k, v in ranges.items() if AXES[k].box and k != "noise"}
+    u = np.random.default_rng(1).uniform(size=(TRAINED_POINTS if box else seeds, len(box)))
+    return box, [{"noise": 1.0, **{k: lo + x * (hi - lo) for x, (k, (lo, hi)) in zip(row, box.items())}} for row in u]
 
 
 def _pair_values(axis: str, bounds: list[dict], rows: list[dict]) -> list[float]:
@@ -219,18 +226,27 @@ def markdown(results: list[dict]) -> str:
         "Which unmodelled effects break a released humanoid locomotion policy first? Every number here is from CPU MuJoCo. "
         "It is a simulation proxy for the gap between a training simulator and a robot: no hardware was involved and "
         "nothing below is a statement about a real robot.", "",
-        f"Task: walk at {COMMAND_NAME.split()[1]} m/s forward for {results[0]['duration_s']:g} s. Fall definition, seeds (0 to {seeds - 1}, "
+        f"Task: walk at {COMMAND_NAME.split()[1]} m/s forward for {results[0]['duration_s']:g} s. A fall is torso tilt above {MAX_TILT_DEG:g} degrees or "
+        f"the base below {MIN_HEIGHT_RATIO:g} of its starting height (above the local ground on a slope); surviving means no fall in those "
+        f"{results[0]['duration_s']:g} s and says nothing about longer walks. Seeds (0 to {seeds - 1}, "
         "the same at every value) and tracking windows are those of the v0.1 scorecard. The policies are MuJoCo Playground's, "
         "unmodified. Each robot gets its own profile; the robots differ in size, actuation and training, so this is not a ranking.", "",
         "Produced by `humanoid-zoo gap run <controller>` for each controller, then `humanoid-zoo gap atlas`. "
         "Axis definitions: `humanoid-zoo gap axes` and [docs/DERIVATIONS.md](docs/DERIVATIONS.md). "
         "\"Trained range\" is the range in the upstream training config at the pinned commit; "
-        "it is shaded green in every plot. Predictions and their outcomes: [PREDICTIONS.md](PREDICTIONS.md).", "",
+        "it is marked in green in every plot. An axis with no upstream range reads \"not randomised\"; in the joint draw of "
+        "section 5 such axes stay at their nominal value. Upstream sensor noise has one fixed amplitude (1x); \"0 to 1\" marks "
+        "amplitudes up to it. Outside its trained range a policy is being asked for something it was never trained to do, so a "
+        "boundary there describes the released checkpoint's margin and is not a defect of it. "
+        "Predictions and their outcomes: [PREDICTIONS.md](PREDICTIONS.md).", "",
         "## 1. Failure boundaries, one axis at a time", "",
         "The boundary is where survival first drops below 50% moving away from the nominal value, by linear interpolation "
         f"on the tested grid, with a 95% interval from resampling the {seeds} seeds, then a bisection bracket "
         f"({BISECTIONS} halvings, all seeds). \"Not reached\" means survival stayed at or above 50% to the end of the grid. "
-        "With many axes and robots, a single boundary is one of many comparisons; read the intervals.", "",
+        "With many axes and robots, a single boundary is one of many comparisons; read the intervals. "
+        "An interval of zero width (such as [0.775, 0.775]) means every seed changed between the same two grid values: "
+        "the uncertainty is then the grid gap, not zero, and the bisection bracket is the better number. The bracket is fitted "
+        "to these ten seeds, so its width understates the uncertainty too.", "",
     ]
     for r in results:
         out += [f"### {r['controller']} ({r['robot']})", "",
@@ -245,6 +261,7 @@ def markdown(results: list[dict]) -> str:
                        f"{_boundary_cell(by.get(-1))} | {_boundary_cell(by.get(1))} | {low} |")
         out += ["", f"![survival, {r['controller']}](atlas/oat_survival_{r['controller']}.png)", "",
                 f"![tracking error, {r['controller']}](atlas/oat_tracking_{r['controller']}.png)", ""]
+    out += _delay_block(results) + _sensor_block(results)
     out += ["## 2. Simulator numerics", "",
             f"Survived out of {seeds}, by integrator and physics timestep. The released setting is in bold.", ""]
     for r in results:
@@ -261,6 +278,7 @@ def markdown(results: list[dict]) -> str:
             "its A, B and AB rows). Output: fraction of the episode spent upright. S1 is the share of output variance explained by "
             "an axis alone, ST the share that involves it at all (alone or through interactions); intervals are 95% bootstrap over rows. "
             "The indices describe this box only: widen an axis and its index grows.", "",
+            _sobol_caveats(results), "",
             "![Sobol indices](atlas/sobol.png)", ""]
     for r in results:
         out += _sobol_block(r, "sobol", seeds)
@@ -281,31 +299,123 @@ def markdown(results: list[dict]) -> str:
     out += ["## 5. Failures inside the trained range", "",
             "Column 2 counts one-at-a-time grid values that lie inside an upstream randomisation range and gave fewer than "
             f"{seeds}/{seeds}. Column 3 draws {TRAINED_POINTS} points uniformly from all of that robot's randomised axes at once, with sensor "
-            "noise at the training amplitude. My mass axis scales all links together, where upstream scales each link independently, "
-            "so the box is an approximation of the upstream randomiser. Whether the released checkpoints were trained with exactly "
-            "the pinned config is not stated upstream.", "",
-            "| Controller | Axes randomised upstream (as mapped here) | One-at-a-time values inside the range with a fall | Joint draw from the trained box: survived [95% Wilson] |",
-            "|---|---|---|---|"]
+            f"noise at the training amplitude and every axis that has no upstream range at its nominal value; each point is one "
+            f"{results[0]['duration_s']:g} s walk under the fall rule above. Point i runs on seed i mod {seeds}, so the draws share {seeds} seeds. "
+            f"A robot with no randomised axis upstream (Apollo) has nothing to draw, so its entry is the {seeds} seeds at 1x noise. "
+            "The last column is the 95% Wilson upper limit on the failure probability under this sampling scheme, this command and this "
+            "episode length; it is not a bound for longer walks, other commands or anything outside the box.", "",
+            "The box approximates the upstream randomiser and leaves parts of it out: upstream scales each link's mass independently "
+            "and leaves its inertia alone (my mass axis scales all links and inertias together), adds -1 to +1 kg to the torso, jitters the "
+            "default joint pose by up to 0.05 rad, and on the T1 scales ankle damping x0.5 to 2. Whether the released checkpoints "
+            "were trained with exactly the pinned config is not stated upstream.", "",
+            "| Controller | Axes randomised upstream (as mapped here) | One-at-a-time values inside the range with a fall | Joint draw from the trained box: survived [95% Wilson] | Failure probability at most |",
+            "|---|---|---|---|---|"]
     for r in results:
         falls = [f"{a} = {_num(row['value'])}: {sum(row['survived'])}/{seeds}" for a in r["oat"] for row in _inside(r, a) if sum(row["survived"]) < seeds]
         tb = r["trained_box"]
         out.append(f"| {r['controller']} | {', '.join(tb['axes'])} | {'; '.join(falls) or 'none'} | "
-                   f"{tb['survived']}/{tb['trials']} [{tb['wilson'][0]:.2f}, {tb['wilson'][1]:.2f}] |")
+                   f"{tb['survived']}/{tb['trials']} [{tb['wilson'][0]:.2f}, {tb['wilson'][1]:.2f}] | {100 * (1 - tb['wilson'][0]):.1f}% |")
     return "\n".join(out) + "\n"
 
 
+def _mid(b: dict) -> float:
+    """Best single number for a boundary: the middle of the bisection bracket, else the grid crossing."""
+    return float(np.mean(b["bisection"])) if b.get("bisection") else b["x50"]
+
+
+def gravity_tilt_deg(offset: float) -> float:
+    """Apparent tilt when both horizontal components of a level robot's gravity reading (0, 0, -1) are off by
+    `offset`: atan(sqrt(2) offset). The vertical component's own offset changes this by a factor 1 / (1 -+ offset)."""
+    return float(np.degrees(np.arctan(np.sqrt(2) * offset)))
+
+
+def _delay_block(results: list[dict]) -> list[str]:
+    out = ["### Delay in control steps", "",
+           "A delay of a whole number of control steps is a pure shift of the sequence and needs no model. Between whole steps the "
+           "delayed signal is a straight-line blend of the two neighbouring samples (first-order hold); a real loop that holds each "
+           "target for a period would instead switch part-way through it, so a boundary that falls between two whole steps is a "
+           "result of that blend. Under action delay the policy's own memory of its last action is what it output, undelayed, "
+           "as on a robot whose policy computer remembers what it sent.", "",
+           "| Controller | Control period | Axis | Survived at 1 / 2 / 3 / 4 control steps | 50% bracket, ms | 50% bracket, control steps |", "|---|---|---|---|---|---|"]
+    for r in results:
+        period = controller_class(r["controller"]).spec.ctrl_dt * 1000
+        for axis in ("action_delay", "obs_delay"):
+            rate = {row["value"]: f"{sum(row['survived'])}/{len(row['survived'])}" for row in r["oat"][axis]}
+            lo, hi = r["boundaries"][axis][0]["bisection"]
+            out.append(f"| {r['controller']} | {period:g} ms | {axis} | " + " / ".join(rate.get(k * period, "not run") for k in (1, 2, 3, 4)) +
+                       f" | {_num(lo)} to {_num(hi)} | {lo / period:.2f} to {hi / period:.2f} |")
+    return out + [""]
+
+
+def _sensor_block(results: list[dict]) -> list[str]:
+    units = {"linvel": " m/s", "gyro": " rad/s", "gravity": " per component", "joint_pos": " rad", "joint_vel": " rad/s"}
+
+    def physical(name: str, channel: str, level: float) -> str:
+        size = np.atleast_1d(TRAINED[name]["noise"][channel]) * level
+        text = (_num(size.min()) if size.min() == size.max() else f"{_num(size.min())} to {_num(size.max())}") + units[channel]
+        return text + (f", about {gravity_tilt_deg(size[0]):.0f} deg of apparent tilt" if channel == "gravity" else "")
+
+    def cell(r: dict, axis: str) -> str:
+        b = r["boundaries"][axis][0]
+        if not np.isfinite(b["x50"]):
+            return f"not reached by {_num(b['limit'])}x"
+        return f"{_num(_mid(b))}x = {physical(r['controller'], axis.split('_', 1)[1], _mid(b))}"
+
+    out = ["### Sensor noise and bias in physical units", "",
+           "Noise and bias are measured in multiples of the upstream training noise amplitude, which is a different physical size on "
+           "each channel (first column below; a multiple of 1.5 rad/s of joint velocity is a large number). Any comparison of these two "
+           "axes with other axes, or of one channel with another, is therefore relative to those reference sizes and would change with "
+           "them. The all-channel bias axis offsets every entry of every channel at once, each with a random sign.", "",
+           "What a bias means: an offset on the gravity channel tells the policy that the robot is tilted, and one on base velocity that "
+           "it is moving. Leaning or speeding up is then the correct response to a wrong reading, so these boundaries measure how far "
+           "the reading can be wrong before that response ends in a fall, not a flaw in the controller.", "",
+           "| Bias on one channel (1x) | " + " | ".join(r["controller"] for r in results) + " |", "|---|" + "---|" * len(results)]
+    for c in CHANNELS:
+        sizes = {physical(r["controller"], c, 1.0) for r in results}
+        one = sizes.pop() if len(sizes) == 1 else "; ".join(f"{r['controller']}: {physical(r['controller'], c, 1.0)}" for r in results)
+        out.append(f"| {c} ({one}) | " + " | ".join(cell(r, f"bias_{c}") for r in results) + " |")
+    out += ["", "Noise against bias. Uniform noise of amplitude A has a root-mean-square size of A / sqrt(3); a constant offset of size A "
+            "has RMS A. At equal amplitude a bias is therefore sqrt(3) times larger in RMS, which accounts for most of the difference:", "",
+            "| Controller | Noise boundary, x amplitude | Noise boundary as RMS | Bias boundary (amplitude = RMS) | Bias / noise by amplitude | Bias / noise by RMS |",
+            "|---|---|---|---|---|---|"]
+    for r in results:
+        noise, bias = (_mid(r["boundaries"][k][0]) for k in ("noise", "bias"))
+        out.append(f"| {r['controller']} | {noise:.2f} | {noise / np.sqrt(3):.2f} | {bias:.2f} | {bias / noise:.2f} | {bias * np.sqrt(3) / noise:.2f} |")
+    return out + [""]
+
+
+def _sobol_caveats(results: list[dict]) -> str:
+    cells = [(r, i) for r in results for i in range(len(SOBOL_AXES))]
+    u = lambda r: r["sobol"]["upright"]
+    zero = sum(u(r)["S1_ci"][i][0] <= 0 <= u(r)["S1_ci"][i][1] for r, i in cells)
+    neg = sum(u(r)["S1"][i] < 0 for r, i in cells)
+    sums = ", ".join(f"{sum(u(r)['S1']):.2f}" for r in results)
+    past = lambda axis: sum(any(np.isfinite(b["x50"]) and AXES[axis].box[0] <= _mid(b) <= AXES[axis].box[1] for b in r["boundaries"][axis]) for r in results)
+    return ("**How to read the tables.** Pre-registered in PREDICTIONS.md: ST and the Saltelli S1, both for time upright. They are reported "
+            f"as specified, but the Saltelli S1 carries almost no information at this N: its interval includes zero in {zero} of {len(cells)} "
+            f"axis-robot cells, {neg} estimates are negative, and its sum over axes is {sums} per robot (a valid set sums to at most 1). "
+            "Post hoc and exploratory, added after seeing the first results: the binned S1 (the 2N independent A and B points in 8 equal-count "
+            "bins, interval from resampling rows; on a test function an axis with no effect gets an interval above zero about 10% of the time) "
+            "and the chaos floor (the ST of a change of one part in 1e9; an ST at or below it says nothing about its axis). "
+            "A ranking by index is relative to how the box was drawn: the bias box (0 to 3x) reaches past the one-at-a-time bias boundary on "
+            f"{past('bias')} of {len(results)} robots, while the action-delay box (0 to 40 ms) does on {past('action_delay')}, so bias coming first "
+            "partly restates the choice of box and of the unit for bias.")
+
+
 def main_effects(s: dict, key: str = "upright", n_boot: int = 500) -> tuple[np.ndarray, np.ndarray]:
-    """Post hoc first-order indices from all n (k + 2) points of the Saltelli design (each of its matrices is a
-    uniform sample of the box), by binning, with a 95% interval from resampling the n base rows as blocks."""
+    """Post hoc first-order indices by binning the 2n points of A and B, with a 95% percentile interval from
+    resampling the n base rows (A_j and B_j share a seed, so a row is the unit). The AB points are left out:
+    they repeat A's value of every axis but one, so pooling them makes the points dependent, and the noise
+    correction then leaves an axis with no effect a positive index whose interval excludes zero."""
     if "_main" not in s:
         k, n = len(s["axes"]), s["n"]
-        a, b, ab = saltelli_design(n, k)  # the design is deterministic; scaling to the box does not change the bins
-        x = np.concatenate([a[None], b[None], ab])  # (k + 2, n, k)
-        ids = np.stack([bin_ids(x[:, :, i].ravel()).reshape(k + 2, n) for i in range(k)])
-        y = np.concatenate([[s[key]["fA"]], [s[key]["fB"]], s[key]["fAB"]])  # (k + 2, n)
-        est = lambda rows: [binned_first_order(ids[i][:, rows].ravel(), y[:, rows].ravel()) for i in range(k)]
-        boots = np.array([est(rows) for rows in np.random.default_rng(0).integers(0, n, (n_boot, n))])
-        s["_main"] = np.array(est(np.arange(n))), np.percentile(boots, [2.5, 97.5], axis=0).T
+        a, b, _ = saltelli_design(n, k)  # the design is deterministic; scaling to the box does not change the bins
+        ids = np.stack([bin_ids(np.concatenate([a[:, i], b[:, i]])) for i in range(k)])
+        y = np.concatenate([s[key]["fA"], s[key]["fB"]])
+        est = lambda rows: [binned_first_order(ids[i][rows], y[rows]) for i in range(k)]
+        both = lambda rows: np.concatenate([rows, rows + n])
+        boots = np.array([est(both(rows)) for rows in np.random.default_rng(0).integers(0, n, (n_boot, n))])
+        s["_main"] = np.array(est(np.arange(2 * n))), np.percentile(boots, [2.5, 97.5], axis=0).T
     return s["_main"]
 
 
@@ -322,7 +432,7 @@ def _sobol_block(r: dict, key: str, seeds: int) -> list[str]:
               f"({u['floor_changed']}/{s['n']} episodes changed length). " if "floor" in u else "") +
            f"One axis alone at a box edge (edges that are on the one-at-a-time grid) with a fall: "
            f"{'; '.join(alone) or 'none'}.", "",
-           "| Axis | Box | Trained range | ST [95% CI] | S1, binned, post hoc [95% CI] | S1, Saltelli estimator [95% CI] | ST, survival output |", "|---|---|---|---|---|---|---|"]
+           "| Axis | Box | Trained range | ST, pre-registered [95% CI] | S1, binned, post hoc [95% CI] | S1, Saltelli estimator, pre-registered [95% CI] | ST, survival output |", "|---|---|---|---|---|---|---|"]
     m, m_ci = main_effects(s)
     for i in np.argsort(u["ST"])[::-1]:
         a = s["axes"][i]
@@ -395,16 +505,20 @@ def plot_sobol(results: list[dict], path: Path, key: str = "sobol") -> None:
             ax.barh(y + off, v, height=0.34, color=colour, label=label)
             ax.errorbar(v, y + off, xerr=np.clip([v - ci[:, 0], ci[:, 1] - v], 0, None), fmt="none", ecolor="#333333", lw=0.8)
         ax.axvline(0, color="#333333", lw=0.6)
+        has_range = [i for i, a in enumerate(SOBOL_AXES) if a in r["trained_ranges"]]
+        ax.scatter(np.full(len(has_range), -0.025), y[has_range], marker="s", s=16, color="#00b894", clip_on=False,
+                   label="axis has an upstream trained range (given in the table)")
         if "floor" in u:
             ax.axvspan(0, u["floor_ci"][1], color="#9c9c9c", alpha=0.25, lw=0, label="chaos floor for ST (95% upper bound)")
         ax.set_title(r["controller"], loc="left", fontsize=10)
         ax.set_xlabel("Share of variance of time upright")
         _style(ax)
     axes[0][0].set_yticks(y, SOBOL_AXES, fontsize=8)
-    fig.legend(*axes[0][0].get_legend_handles_labels(), frameon=False, fontsize=8, loc="lower center", ncol=3)
+    fig.legend(*axes[0][0].get_legend_handles_labels(), frameon=False, fontsize=8, loc="lower center", ncol=2)
     box = "the pre-registered box" if key == "sobol" else "the post hoc half-width box"
-    fig.suptitle(f"Sobol indices inside {box} (bars: estimate, whiskers: 95% bootstrap). CPU MuJoCo, simulation only.", x=0.01, ha="left", fontsize=10)
-    fig.tight_layout(rect=(0, 0.05, 1, 1))
+    fig.suptitle(f"Sobol indices inside {box} (bars: estimate, whiskers: 95% bootstrap). The S1 drawn is the post hoc binned one; "
+                 "the pre-registered Saltelli S1 is in the table. CPU MuJoCo, simulation only.", x=0.01, ha="left", fontsize=10)
+    fig.tight_layout(rect=(0, 0.08, 1, 1))
     fig.savefig(path, dpi=110)
     plt.close(fig)
 

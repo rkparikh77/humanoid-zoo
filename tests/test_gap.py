@@ -15,6 +15,8 @@ from humanoid_zoo.gap import AXES, CHANNELS, GapRig, held, trained_ranges
 from humanoid_zoo.sensitivity import bin_ids, binned_first_order, crossing, crossing_interval, saltelli_design, sobol_indices
 
 G = 9.81
+REAL = sorted(n for n in REGISTRY if n.startswith("playground-"))
+ROOT = Path(__file__).resolve().parent.parent
 SCALES = {c: 0.2 for c in CHANNELS}
 
 
@@ -335,13 +337,40 @@ def test_binned_first_order_index_matches_the_ishigami_closed_form():
     assert abs(binned_first_order(bin_ids(u[:, 0]), noise)) < 0.002  # the correction removes what pure noise would show
 
 
-def test_main_effects_use_every_point_of_the_design():
+def test_main_effects_recover_an_additive_function():
     a, b, ab = saltelli_design(256, 3)
     f = lambda u: u[..., 0] + 2 * u[..., 1]  # variances 1 : 4 : 0; 8 bins of a linear effect keep 1 - 1/64 of it
     s = {"axes": ["x", "y", "z"], "n": 256, "upright": {"fA": f(a).tolist(), "fB": f(b).tolist(), "fAB": f(ab).tolist()}}
     m, ci = atlas.main_effects(s, n_boot=200)
     assert np.allclose(m, np.array([0.2, 0.8, 0.0]) * (1 - 1 / 64), atol=0.03)
     assert np.all(ci[:, 0] <= m + 1e-9) and np.all(ci[:, 1] - ci[:, 0] < 0.15)
+
+
+def test_main_effects_do_not_credit_an_axis_that_has_no_effect():
+    """Ishigami on 3 of 6 inputs; the other 3 do nothing. Pooling the AB rows with A and B (dependent points)
+    gave such an axis a mean index of 0.017 and an interval above zero every time."""
+    a, b, ab = saltelli_design(256, 6)
+    null, lower_above_zero, covers_x1, trials = [], 0, 0, 60
+    for t in range(trials):
+        shift = np.random.default_rng(t).uniform(size=6)  # a shifted copy of the design is still uniform
+        f = lambda u: ishigami((u + shift) % 1)
+        s = {"axes": list("abcdef"), "n": 256, "upright": {"fA": f(a).tolist(), "fB": f(b).tolist(), "fAB": f(ab).tolist()}}
+        m, ci = atlas.main_effects(s, n_boot=100)
+        null += m[3:].tolist()
+        lower_above_zero += int((ci[3:, 0] > 0).sum())
+        covers_x1 += int(ci[0, 0] <= ishigami_exact()[0][0] <= ci[0, 1])
+    assert abs(np.mean(null)) < 0.005 and lower_above_zero / (3 * trials) < 0.2  # measured: 0.001 and 0.10
+    assert covers_x1 / trials >= 0.8  # measured 0.85: the interval is somewhat narrow, as docs/DERIVATIONS.md says
+
+
+def test_trained_box_points_are_distinct_episodes():
+    """A robot with no randomised axis (Apollo) must not have its ten seeds counted twenty times over."""
+    for name in REAL:
+        box, gaps = atlas.trained_gaps(trained_ranges(name), 10)
+        episodes = {(json.dumps(g, sort_keys=True), i % 10) for i, g in enumerate(gaps)}
+        assert len(episodes) == len(gaps) == (200 if box else 10), name
+        assert all(g["noise"] == 1.0 and all(lo <= g[k] <= hi for k, (lo, hi) in box.items()) for g in gaps)
+    assert atlas.trained_gaps(trained_ranges("playground-apollo"), 10)[0] == {}
 
 
 def test_saltelli_design_is_a_latin_hypercube_with_radial_columns():
@@ -390,6 +419,18 @@ def test_bisection_brackets_a_known_threshold(monkeypatch):
     assert good < 37.0 <= bad and bad - good == pytest.approx(40.0 / 2**atlas.BISECTIONS)
 
 
+def test_report_gives_delay_in_control_steps_and_counts_the_trained_box_honestly():
+    assert atlas.gravity_tilt_deg(0.05) == pytest.approx(np.degrees(np.arctan2(np.hypot(0.05, 0.05), 1.0))) == pytest.approx(4.04, abs=0.01)
+    files = sorted((ROOT / "gap_results").glob("playground-*.json"))
+    if len(files) < 4:
+        pytest.skip("the committed result files are not in this install")
+    md = atlas.markdown([json.loads(f.read_text()) for f in files])
+    assert "| playground-g1 | 20 ms | action_delay | 10/10 / 8/10 / 0/10 / 0/10 | 43.8 to 44.4 | 2.19 to 2.22 |" in md
+    assert "| playground-apollo | noise | none | 10/10 [0.72, 1.00] | 27.8% |" in md  # ten seeds, not 200 repeats of them
+    assert "| playground-g1 | 2.23 | 1.29 | 1.08 | 0.48 | 0.84 |" in md  # noise and bias boundaries, by amplitude and by RMS
+    assert "1.73x = 0.0867 per component, about 7 deg of apparent tilt" in md
+
+
 def test_pair_values_run_from_nominal_past_the_nearest_boundary():
     bounds = [{"direction": -1, "limit": 0.3, "x50": 0.65}, {"direction": 1, "limit": 3.0, "x50": float("inf")}]
     v = atlas._pair_values("kp_scale", bounds, [])
@@ -404,8 +445,6 @@ def test_cli_lists_the_axes(capsys):
 
 # ---- the four real robots ----
 
-REAL = sorted(n for n in REGISTRY if n.startswith("playground-"))
-ROOT = Path(__file__).resolve().parent.parent
 
 
 @pytest.mark.slow
