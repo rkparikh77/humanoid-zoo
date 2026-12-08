@@ -110,9 +110,10 @@ mass (down to x0.5).
 implicitfast at their released 2 ms and at 1 ms; failures begin at 4 to 5 ms for the implicit
 integrators and at 5 to 10 ms for Euler. Apollo (released: implicitfast, 5 ms) fell 10/10 under
 Euler at 2 to 5 ms and under RK4 at 4 and 5 ms. Holding Apollo's keyframe targets with no policy
-shows the model itself diverging under Euler from 2.5 ms and under RK4 from 4 ms: its actuators
-carry a velocity gain, and the largest ratio of that gain times the step to the rotor inertia is
-9.8 at 5 ms, far past what explicit integration tolerates. So most of Apollo's dependence on the
+shows the model itself diverging under Euler from 2.5 ms and under RK4 from 4 ms. A likely cause:
+its actuators carry a velocity gain, and the largest ratio of that gain times the step to the
+rotor inertia is 9.8 at 5 ms, where explicit Euler on a bare damped rotor is unstable above 2
+(link inertia relaxes that bound, which is why 2 ms still holds). So most of Apollo's dependence on the
 integrator is the simulator's stability, not the policy. Two cells (Euler 2 ms, RK4 2.5 ms) are
 stable without the policy and fail with it; I have no explanation for those.
 
